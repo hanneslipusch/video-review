@@ -31,4 +31,6 @@ Name things as people say them, and end on the result. When one speech provider 
 
 ## Share
 
+Share a video only while it shows the current code: note the commit you record on, and record again if the code has changed since.
+
 Share the link to the hosted review page. Where video can't play, as in a pull request, put the link first and add `preview.gif` linking to it only under 5 MiB; GitHub's [image proxy](https://github.com/atmos/camo#configuration) breaks larger images.
