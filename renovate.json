@@ -1,6 +1,14 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
+  "extends": ["config:recommended"],
+  "description": "Bumps reach plugin users at the next release, which rebuilds bin/video-review: plugin.json's version pins installs (https://code.claude.com/docs/en/plugins-reference.md#version).",
+  "osvVulnerabilityAlerts": true,
+  "minimumReleaseAge": "1 day",
+  "packageRules": [
+    {
+      "description": "CI builds and tests every bump; a major waits for a person.",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "automerge": true
+    }
   ]
 }
