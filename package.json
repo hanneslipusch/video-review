@@ -24,7 +24,7 @@
     "@ai-sdk/elevenlabs": "^3.0.76",
     "@ai-sdk/google": "^4.0.109",
     "@types/bun": "^1.4.4",
-    "@videojs/html": "10.2.0",
+    "@videojs/html": "10.9.0",
     "ai": "^7.0.159"
   }
 }
