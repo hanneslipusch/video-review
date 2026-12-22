@@ -18,9 +18,9 @@ export function renderPage(template: string, { title, links, chapters, width, he
   const divisor = (a: number, b: number): number => b ? divisor(b, a % b) : a;
   // A chapter's picture is its last thumbnail, which shows its result.
   const rows = chapters.map(({ at, until, chapter, links }) => {
-    const tile = tileAt(until);
-    return `<li><a href="#t=${edge(at)}"><i style="width:${tile.width}px;height:${tile.height}px;background-position:-${tile.x}px -${tile.y}px;zoom:${THUMBNAIL_WIDTH / tile.width}"></i>`
-      + `<span><b>${Bun.escapeHTML(chapter)}</b><small>${clock(at)}</small></span></a>${anchors(links)}</li>`;
+    const tile = tileAt(until), start = edge(at);
+    return `<li><a href="#t=${start}"><i style="width:${tile.width}px;height:${tile.height}px;background-position:-${tile.x}px -${tile.y}px;zoom:${THUMBNAIL_WIDTH / tile.width}"></i>`
+      + `<span><b>${Bun.escapeHTML(chapter)}</b><small>${clock(start)}</small></span></a>${anchors(links)}</li>`;
   });
   const values: Record<string, string> = {
     TITLE: Bun.escapeHTML(title), ASPECT: `${width / divisor(width, height)}/${height / divisor(width, height)}`,

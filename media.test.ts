@@ -102,17 +102,26 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
       const shown = `new Promise(done => { const video = document.querySelector('video'), start = Date.now(); const read = () => {
         const cues = video.textTracks[0].activeCues; if ((video.seeking || !cues?.length) && Date.now() - start < 3000) return setTimeout(read, 50);
         done([[...cues ?? []].map(cue => cue.id).join(), document.querySelector('#chapter').textContent, [...document.querySelectorAll('#chapters li')].findIndex(row => row.ariaCurrent)].join('|')); }; setTimeout(read, 300); })`;
+      const open = async (hash: string) => {
+        await page.navigate('about:blank');
+        await page.navigate(`${server.url}index.html${hash}`);
+        return page.evaluate(shown);
+      };
       for (const [i, s] of timeline.steps.entries()) {
         const step = `${i + 1}|${s.chapter}|${i}`;
-        await page.navigate('about:blank');
-        await page.navigate(`${server.url}index.html#t=${s.at}`);
-        expect(await page.evaluate(shown)).toBe(step);
+        for (const second of [s.at, s.until - 0.02]) {
+          expect(await open(`#t=${second}`)).toBe(step);
+          const copied = await page.evaluate(`new Promise(done => { navigator.clipboard.writeText = async link => done(new URL(link).hash); document.querySelector('#copy-link').click(); })`);
+          expect(await open(String(copied))).toBe(step);
+        }
         await page.evaluate(`document.querySelectorAll('#chapters li>a')[${i}].click()`);
         expect(await page.evaluate(shown)).toBe(step);
       }
     } finally { await server.stop(true); }
     await writeFile(join(out, 'steps.json'), JSON.stringify({ title: 'Inside', steps: [step] }));
-    for (const [inside, target, reason] of [[input, input, 'not a directory'], [join(out, 'steps.json'), out, 'holds the input steps.json']])
+    await writeFile(join(out, 'note.md'), 'Kept.');
+    await writeFile(join(dir, 'noted.json'), JSON.stringify({ title: 'Noted', steps: [{ ...step, notes: 'review/note.md' }] }));
+    for (const [inside, target, reason] of [[input, input, 'not a directory'], [join(out, 'steps.json'), out, 'holds the input steps.json'], [join(dir, 'noted.json'), out, 'holds the input note.md']])
       expect(() => run(['bun', 'bin/video-review', 'build', join(dir, 'main.mp4'), inside!, '--out', target!, '--captions-only'])).toThrow(reason!);
     await writeFile(join(dir, 'long.md'), '- line\n'.repeat(60));
     for (const invalid of [{ ...step, source: 'other.mp4', end: 5 }, { ...card, start: 0 }, { ...step, notes: 'long.md' }]) {
@@ -121,7 +130,7 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
       expect(JSON.parse(await readFile(join(out, 'timeline.json'), 'utf8')).title).toBe('Mixed');
     }
   } finally { await rm(dir, { recursive: true, force: true }); }
-}, 30_000);
+}, 120_000);
 
 test('a review longer than one frame-picking run keeps every step its own frames', async () => {
   const dir = await mkdtemp(join(process.cwd(), 'long-test-'));

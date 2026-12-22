@@ -50,19 +50,21 @@ export async function build(video: string, input: string, destination: string, v
       throw new Error(`Step ${index + 1}: end exceeds ${basename(path)} duration.`);
     entry.steps.push(index);
   }
+  const inputs = [await realpath(input), source, ...media.keys()];
   // From here on a step's notes hold the Markdown itself, which the panel draws and timeline.json carries.
   for (const [index, step] of review.steps.entries()) {
     if (step.notes === undefined) continue;
     const path = resolve(dirname(resolve(input)), step.notes);
     step.notes = (await readFile(path, 'utf8').catch(() => { throw new Error(`Step ${index + 1}: cannot read notes ${path}.`); })).trim();
     if (!step.notes) throw new Error(`Step ${index + 1}: notes ${path} is empty.`);
+    inputs.push(await realpath(path));
   }
   // Fail before paid speech when this FFmpeg lacks libx264.
   await run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=s=2x2:d=0.04', '-c:v', 'libx264', '-f', 'null', '-']);
   const existing = await readdir(target).catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error; return null; });
   if (existing?.length && !existing.includes('timeline.json'))
     throw new Error(`${target} exists and is not a video-review output. Choose another --out directory.`);
-  if (existing) for (const path of [await realpath(input), ...media.keys()])
+  if (existing) for (const path of inputs)
     if (path.startsWith(await realpath(target) + sep)) throw new Error(`${target} holds the input ${basename(path)}, which building there would delete. Choose another --out directory.`);
   // Build beside the target, so a failed rebuild keeps the previous review.
   const output = `${target}.partial-${process.pid}`;

@@ -8,7 +8,7 @@ import { FPS, PLAYBACK_RATE, PLAYBACK_RATES } from './playback';
 const video = document.querySelector('video')!;
 // Loading a clip resets playbackRate to defaultPlaybackRate, so set both.
 video.defaultPlaybackRate = video.playbackRate = PLAYBACK_RATE;
-const starts = chapterPanel(video);
+const { starts, current } = chapterPanel(video);
 moments(video);
 const shortcuts = document.querySelector('dialog')!;
 // A modal leaves document listeners live, so keys inside it stop short of the player's shortcuts; ? still closes it.
@@ -31,11 +31,10 @@ document.addEventListener('keydown', event => {
   } else if (step && event.shiftKey) {
     video.playbackRate = Math.min(PLAYBACK_RATES.at(-1)!, Math.max(0.25, video.playbackRate + (forward ? 0.25 : -0.25)));
   } else if (step && video.paused) {
-    video.currentTime += (forward ? 1 : -1) / FPS;
+    seek(video, video.currentTime + (forward ? 1 : -1) / FPS);
   } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && event[chapterKey]) {
     // Like YouTube, back goes to the previous chapter's start, however far into this one.
-    const current = starts.findLastIndex(start => start <= video.currentTime + 0.5 / FPS);
-    const target = starts[forward ? current + 1 : Math.max(0, current - 1)];
+    const target = starts[forward ? current() + 1 : Math.max(0, current() - 1)];
     if (target === undefined) return;
     seek(video, target);
   } else return;

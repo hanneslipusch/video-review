@@ -1,7 +1,10 @@
 import { FPS } from './playback';
 
-// Half a frame in, since at the exact second a step starts the browser also shows the previous step's caption.
-export const seek = (video: HTMLVideoElement, seconds: number) => { video.currentTime = seconds + 0.5 / FPS; };
+// Lands in the middle of the frame shown at that second, since on its edge the browser also shows the previous step's
+// caption. 0.05 of a frame absorbs seconds rounded to a millisecond.
+export const seek = (video: HTMLVideoElement, seconds: number) => {
+  video.currentTime = (Math.floor(seconds * FPS + 0.05) + 0.5) / FPS;
+};
 
 // A link ending in #t=42 opens the review at second 42. Of the Media Fragments times, only plain seconds:
 // https://www.w3.org/TR/media-frags/#naming-time

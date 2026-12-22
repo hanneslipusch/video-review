@@ -1,6 +1,5 @@
 // The control bar names the current chapter; a click opens the list beside the video, as on YouTube.
-// Returns the second each chapter starts.
-export function chapterPanel(video: HTMLVideoElement): number[] {
+export function chapterPanel(video: HTMLVideoElement) {
   const button = document.querySelector<HTMLButtonElement>('#chapter')!;
   const panel = document.querySelector<HTMLElement>('#chapters')!;
   const rows = [...panel.querySelectorAll('li')];
@@ -17,12 +16,13 @@ export function chapterPanel(video: HTMLVideoElement): number[] {
     button.blur();
   });
   panel.querySelector('button')!.addEventListener('click', () => toggle(false));
+  const current = () => starts.findLastIndex(start => start <= video.currentTime);
   const mark = () => {
-    const now = starts.findLastIndex(start => start <= video.currentTime);
+    const now = current();
     button.firstElementChild!.textContent = rows[now]!.querySelector('b')!.textContent;
     for (const [index, row] of rows.entries()) row.ariaCurrent = index === now ? 'true' : null;
   };
   video.addEventListener('timeupdate', mark);
   mark();
-  return starts;
+  return { starts, current };
 }
