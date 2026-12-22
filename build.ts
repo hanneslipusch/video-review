@@ -1,5 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import lucide from '@iconify-json/lucide/icons.json';
+import simpleIcons from '@iconify-json/simple-icons/icons.json';
+import { ICONS } from './icons';
 import { engines } from './package.json';
 
 // Bun ignores engines, and an older Bun prints help and exits 0 for `bun --check`: https://bun.com/docs/runtime/semver
@@ -13,8 +16,14 @@ const assets: Record<string, string> = {
 };
 const bundled = new Set(Object.keys(player.metafile!.inputs).flatMap(path => path.match(/node_modules\/((?:@[^/]+\/)?[^/]+)\//)?.[1] ?? []));
 for (const name of [...bundled].sort()) assets[`${name.replace('@', '').replace('/', '-')}-LICENSE.txt`] = (await readFile(`node_modules/${name}/LICENSE`)).toString('base64');
+const drawings: Record<string, Record<string, { body: string } | undefined>> = { lucide: lucide.icons, 'simple-icons': simpleIcons.icons };
+const icons = Object.fromEntries(Object.entries(ICONS).map(([name, [set, icon]]) => {
+  const drawing = drawings[set]![icon];
+  if (!drawing) throw new Error(`Icon ${name}: ${set} has no ${icon}.`);
+  return [name, drawing.body];
+}));
 const template = await readFile('player.html', 'utf8');
-await writeFile('assets.generated.ts', `export const assets = ${JSON.stringify(assets)};\nexport const template = ${JSON.stringify(template)};\n`);
+await writeFile('assets.generated.ts', `export const assets = ${JSON.stringify(assets)};\nexport const icons = ${JSON.stringify(icons)};\nexport const template = ${JSON.stringify(template)};\n`);
 // Committed: Claude Code puts a plugin's bin/ on PATH, so the plugin needs no install step.
 // https://code.claude.com/docs/en/plugins-reference.md
 const cli = await Bun.build({ entrypoints: ['./cli.ts'], target: 'bun', minify: false });

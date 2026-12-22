@@ -48,11 +48,13 @@ In `steps.json`, each step plays its interval of the recording, in seconds, with
 
 An interval must last as long as its line takes to read or hear, and the build names any step that is too short and about how many words to cut. When you record for the review, run `video-review lines steps.json` first: it prints the seconds each line needs. A step can also show another recording or a PNG card, or a panel of Markdown notes.
 
-`links` point to what a review is about: the pull request, the issue, the commit, a live preview. The review and each step take the same list:
+`links` point to what a review is about: the pull request, the issue, the code, a live preview. The review and each step take the same list:
 
 ```json
-"links": [{ "label": "Issue 7", "url": "https://example.com/issues/7" }]
+"links": [{ "icon": "github", "label": "Issue 7", "url": "https://example.com/issues/7" }]
 ```
+
+`icon` is optional: a site such as `github`, `gitlab` or `linear`, or a kind such as `pull-request`, `design` or `preview`.
 
 `video-review --help` lists every input and output.
 

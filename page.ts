@@ -1,3 +1,4 @@
+import { icons } from './assets.generated';
 import { edge, type Chapter, type Link } from './contract';
 
 type Tile = { x: number; y: number; width: number; height: number };
@@ -7,7 +8,7 @@ const THUMBNAIL_WIDTH = 100;
 
 // noreferrer keeps the review's own address, which can be private, from the linked site.
 const anchors = (links: Link[] = []) => links.length
-  ? `<nav class="links">${links.map(({ label, url }) => `<a href="${Bun.escapeHTML(url)}" target="_blank" rel="noreferrer">${Bun.escapeHTML(label)}</a>`).join('')}</nav>` : '';
+  ? `<nav class="links">${links.map(({ icon, label, url }) => `<a href="${Bun.escapeHTML(url)}" target="_blank" rel="noreferrer">${icon ? `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[icon]}</svg>` : ''}${Bun.escapeHTML(label)}</a>`).join('')}</nav>` : '';
 
 const clock = (seconds: number) => {
   const [hours, minutes, rest] = [seconds / 3600, seconds / 60 % 60, seconds % 60].map(Math.floor) as [number, number, number];

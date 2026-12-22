@@ -10,7 +10,7 @@
 header{display:flex;align-items:center;gap:8px;margin:16px 0 0}h1{flex:1;min-width:0;overflow-wrap:anywhere;font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0}
 .icon{font:600 16px system-ui;padding:0;cursor:pointer;flex:none;display:grid;place-items:center;width:40px;height:40px;border:1px solid #d5dbd5;border-radius:8px;background:#fff;color:#2f5a44}.icon:hover{background:#eef1ee}
 #copy-link:not([data-copied])>svg>path,#copy-link[data-copied] g{display:none}
-.links{display:flex;flex-wrap:wrap;gap:8px}.links a{padding:6px 12px;border-radius:16px;background:#e9ede9;color:#20302a;font-size:14px;font-weight:500;text-decoration:none;overflow-wrap:anywhere}.links a:hover{background:#dde4de}main>.links{margin-top:12px}
+.links{display:flex;flex-wrap:wrap;gap:8px}.links a{display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:16px;background:#e9ede9;color:#20302a;font-size:14px;font-weight:500;text-decoration:none;overflow-wrap:anywhere}.links a:hover{background:#dde4de}.links svg{flex:none;width:1.15em;height:1.15em}main>.links{margin-top:12px}
 .media-skin{--media-border-radius:12px;--media-controls-gradient:linear-gradient(to top,rgb(0 0 0/.62),rgb(0 0 0/.3) 60px,transparent 128px);background:#e9ece8}
 .media-skin .media-slider-preview{--media-slider-preview-max-width:min(288px,100cqi)}
 /* Captions, chapter button and chapter panel follow YouTube's watch page; captions are smaller than its 4.4% of the height, to cover less. */
@@ -98,7 +98,7 @@ dialog h2{font-size:17px;font-weight:600;margin:0}dialog form{text-align:right;m
 </media-container>
 </video-player>
 <header><h1>{{TITLE}}</h1>
-<!-- Lucide's link, check and download icons: https://lucide.dev/icons -->
+<!-- Icons on this page: Lucide, ISC License, Copyright (c) Lucide Icons and Contributors, https://lucide.dev/license, and Simple Icons, CC0. -->
 <button type="button" class="icon" id="copy-link" aria-label="Copy link to this moment" title="Copy link to this moment"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></g><path d="M20 6 9 17l-5-5"/></svg></button>
 <a class="icon" href="video.mp4" download aria-label="Download video" title="Download video"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></a></header>
 {{LINKS}}

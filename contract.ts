@@ -1,3 +1,4 @@
+import { ICONS, type Icon } from './icons';
 import { FPS, PLAYBACK_RATE } from './playback';
 
 export const CHAPTER_LIMIT = 20, LINK_LABEL_LIMIT = 40;
@@ -5,7 +6,7 @@ export const CHAPTER_LIMIT = 20, LINK_LABEL_LIMIT = 40;
 // https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide
 // https://partnerhelp.netflixstudios.com/hc/en-us/articles/215758617-Timed-Text-Style-Guide-General-Requirements
 const READING_CHARACTERS_PER_SECOND = 17, SHORTEST_LINE_SECONDS = 5 / 6, SPEECH_TAIL_SECONDS = 0.5;
-export type Link = { label: string; url: string };
+export type Link = { icon?: Icon; label: string; url: string };
 // An image step has no interval: it carries start 0 and end 1, and shows for as long as its line needs.
 type Step = { start: number; end: number; chapter: string; text: string; source?: string; notes?: string; links?: Link[] };
 export const isImage = (path: string) => /\.(png|jpe?g)$/i.test(path);
@@ -46,17 +47,20 @@ export function parseReview(value: unknown, duration: number): Review {
   return { title: value.title.trim(), ...parseLinks(value), steps };
 }
 
+const isIcon = (value: unknown): value is Icon => typeof value === 'string' && Object.hasOwn(ICONS, value);
+
 // The review and each step take the same links.
 function parseLinks(owner: object, where = ''): { links?: Link[] } {
   if (!('links' in owner)) return {};
-  if (!Array.isArray(owner.links)) throw new Error(`${where}links must be an array of {label, url}.`);
+  if (!Array.isArray(owner.links)) throw new Error(`${where}links must be an array of {icon?, label, url}.`);
   return { links: owner.links.map((link: unknown, index): Link => {
-    const { label, url } = (link ?? {}) as Record<string, unknown>;
+    const { icon, label, url } = (link ?? {}) as Record<string, unknown>;
+    if (icon !== undefined && !isIcon(icon)) throw new Error(`${where}link ${index + 1} has an unknown icon. Use one of ${Object.keys(ICONS).join(', ')}.`);
     if (typeof label !== 'string' || !label.trim() || label.length > LINK_LABEL_LIMIT || /[\u0000-\u001f]/.test(label))
       throw new Error(`${where}link ${index + 1} needs a label of 1–${LINK_LABEL_LIMIT} characters on one line.`);
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || !URL.canParse(url))
       throw new Error(`${where}link ${index + 1} needs a full http or https url.`);
-    return { label: label.trim(), url };
+    return { ...(icon === undefined ? {} : { icon }), label: label.trim(), url };
   }) };
 }
 

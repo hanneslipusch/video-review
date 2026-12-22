@@ -18,12 +18,14 @@ test('template tokens, dollar sequences and markup in a review cannot corrupt th
 });
 
 test('the review and its steps take the same links, and one that could run script is refused', () => {
-  const step = { start: 0, end: 1, chapter: 'Saved', text: 'Saved.' }, links = [{ label: 'Issue 7', url: 'https://example.com/issues/7' }];
+  const step = { start: 0, end: 1, chapter: 'Saved', text: 'Saved.' }, links = [{ icon: 'issue' as const, label: 'Issue 7', url: 'https://example.com/issues/7' }];
   const review = parseReview({ title: 'Review', links, steps: [{ ...step, links }] }, 1);
   expect([review.links, review.steps[0]!.links]).toEqual([links, links]);
   for (const url of ['javascript:alert(1)', '/issues/7', undefined])
     expect(() => parseReview({ title: 'Review', steps: [{ ...step, links: [{ label: 'Issue', url }] }] }, 1)).toThrow('Step 1: link 1 needs a full http or https url.');
   expect(() => parseReview({ title: 'Review', links: [null], steps: [step] }, 1)).toThrow('link 1 needs a label');
+  for (const icon of ['toString', 'octocat', null])
+    expect(() => parseReview({ title: 'Review', links: [{ ...links[0], icon }], steps: [step] }, 1)).toThrow('link 1 has an unknown icon. Use one of github, ');
 });
 
 test('VTT tracks preserve optional cue IDs, millisecond rounding and payloads', () => {
