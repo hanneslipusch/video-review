@@ -2,13 +2,15 @@
 import './player-element';
 import '@videojs/html/video/neutral-ui';
 import { chapterPanel } from './chapters';
+import { moments } from './moments';
 import { FPS, PLAYBACK_RATE, PLAYBACK_RATES } from './playback';
 
 const video = document.querySelector('video')!;
 // Loading a clip resets playbackRate to defaultPlaybackRate, so set both.
 video.defaultPlaybackRate = video.playbackRate = PLAYBACK_RATE;
 const chapters = [...video.textTracks].find(track => track.kind === 'chapters')!;
-chapterPanel(video, chapters);
+chapterPanel(video);
+moments(video);
 const shortcuts = document.querySelector('dialog')!;
 // A modal leaves document listeners live, so keys inside it stop short of the player's shortcuts; ? still closes it.
 shortcuts.addEventListener('keydown', event => { if (event.key !== '?') event.stopPropagation(); });

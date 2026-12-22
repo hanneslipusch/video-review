@@ -31,6 +31,8 @@ Name things as people say them, and end on the result. When one speech provider 
 
 ## Share
 
-Share a video only while it shows the current code: note the commit you record on, and record again if the code has changed since.
+Share a video only while it shows the current code: link the commit you record on, and record again if the code has changed since.
+
+Give the review `links` to what a reviewer opens next: the pull request, the issue, a live preview of the screen shown. Give a step a link to the code behind it when the reviewer would ask how it works. Link only what everyone who gets the review may see. To point at one moment in a comment, end the review's link in `#t=` and that step's `at` from `timeline.json`.
 
 Share the link to the hosted review page. Where video can't play, as in a pull request, put the link first and add `preview.gif` linking to it only under 5 MiB; GitHub's [image proxy](https://github.com/atmos/camo#configuration) breaks larger images.

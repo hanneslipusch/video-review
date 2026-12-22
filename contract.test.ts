@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { parseReview, parseLines, pace, chaptersVtt, renderPlayer, vtt } from './contract';
+import { parseReview, parseLines, pace, chaptersVtt, vtt } from './contract';
+import { renderPage } from './page';
 
 test('wrong intervals fail before paid speech or evidence writes', () => {
   const good = { start: 0, end: 2, chapter: 'Saved value', text: 'Saved.' };
@@ -8,10 +9,21 @@ test('wrong intervals fail before paid speech or evidence writes', () => {
   expect(() => parseReview({ title: 'Review', steps: [{ ...good, text: 'cue --> injection' }] }, 3)).toThrow('text');
 });
 
-test('literal template tokens and dollar sequences cannot corrupt the player', () => {
-  const title = '{{ASPECT}} $& </script>';
-  const result = renderPlayer('<title>{{TITLE}}</title><h1>{{TITLE}}</h1>{{ASPECT}}', title, 1920, 1080);
-  expect(result).toBe('<title>{{ASPECT}} $&amp; &lt;/script&gt;</title><h1>{{ASPECT}} $&amp; &lt;/script&gt;</h1>16/9');
+test('template tokens, dollar sequences and markup in a review cannot corrupt the page', () => {
+  const chapters = [{ at: 0, until: 2, chapter: '{{TITLE}} <b>', links: [{ label: '<i>', url: 'https://example.com/?a="&b' }] }];
+  const page = renderPage('<h1>{{TITLE}}</h1>{{ASPECT}} {{CHAPTERS}}', { title: '{{ASPECT}} $& </script>', chapters, width: 1920, height: 1080, tileAt: () => ({ x: 0, y: 0, width: 320, height: 180 }) });
+  expect(page).toStartWith('<h1>{{ASPECT}} $&amp; &lt;/script&gt;</h1>16/9 ');
+  expect(page).toContain('<b>{{TITLE}} &lt;b&gt;</b>');
+  expect(page).toContain('href="https://example.com/?a=&quot;&amp;b" target="_blank" rel="noreferrer">&lt;i&gt;</a>');
+});
+
+test('the review and its steps take the same links, and one that could run script is refused', () => {
+  const step = { start: 0, end: 1, chapter: 'Saved', text: 'Saved.' }, links = [{ label: 'Issue 7', url: 'https://example.com/issues/7' }];
+  const review = parseReview({ title: 'Review', links, steps: [{ ...step, links }] }, 1);
+  expect([review.links, review.steps[0]!.links]).toEqual([links, links]);
+  for (const url of ['javascript:alert(1)', '/issues/7', undefined])
+    expect(() => parseReview({ title: 'Review', steps: [{ ...step, links: [{ label: 'Issue', url }] }] }, 1)).toThrow('Step 1: link 1 needs a full http or https url.');
+  expect(() => parseReview({ title: 'Review', links: [null], steps: [step] }, 1)).toThrow('link 1 needs a label');
 });
 
 test('VTT tracks preserve optional cue IDs, millisecond rounding and payloads', () => {

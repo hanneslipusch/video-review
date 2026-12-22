@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { CHAPTER_LIMIT, lineSeconds, parseLines } from './contract';
+import { CHAPTER_LIMIT, LINK_LABEL_LIMIT, lineSeconds, parseLines } from './contract';
 import { requireFFmpeg, speechSeconds } from './ffmpeg';
 import { frames, FRAME_STEP } from './frames';
 import { build, HEIGHT, NOTE_WIDTH, WIDTH } from './review';
@@ -29,6 +29,10 @@ and stay ordered; other videos use their own clock and may repeat or reorder. An
 Optional notes names a Markdown file, relative to steps.json, drawn in a ${NOTE_WIDTH} px panel right of the footage while
 its step plays, for what the footage cannot show, such as query counts or logs. It needs Chrome, Chromium, Edge or
 Brave outside macOS, must fit ${HEIGHT} px tall, and shows as plain text in timeline.json.
+Optional links, on the review or on any step, point to what it is about, such as the pull request, issue, commit or
+a live preview, or the code behind one step: "links":[{"label":"Issue 7","url":"https://example.com/issues/7"}]
+The review's links show under its title and a step's in the chapter list. A label is 1–${LINK_LABEL_LIMIT} characters, and anyone
+who can open the review sees them.
 Every source fits a ${WIDTH}×${HEIGHT} frame, with bars where its shape differs.
 Seconds refer to the source media clock. Each interval plays at original speed, captioned and spoken
 for its whole length, and must last as long as its line needs: the build names each step that is too short.
@@ -45,6 +49,7 @@ Speech is cached in $XDG_CACHE_HOME/video-review/speech (default ~/.cache), so a
 Outputs: index.html, video.mp4, preview.gif (captioned, at 2.5×, for pages that cannot play video), poster.jpg,
 captions.vtt, chapters.vtt, thumbnails.vtt, thumbnails.jpg, timeline.json, and frames/*.jpg: per step, its first,
 middle and last frame with the caption burned in.
+index.html#t=42 opens the review at second 42; timeline.json gives each step's second as at.
 Source audio is removed. Inputs are never changed.
 build prints one JSON object listing the frames. Read each; if one does not show what its caption says, fix steps.json and build again.
 Exit 0: done, 1: runtime failure, 2: usage.`;

@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { assets, template } from './assets.generated';
 import { speakAll, type Provider } from './voiceover';
-import { isImage, notePage, parseReview, pace, vtt, chaptersVtt, renderPlayer } from './contract';
+import { isImage, notePage, parseReview, pace, vtt, chaptersVtt } from './contract';
+import { renderPage } from './page';
 import { probe, requireFFmpeg, run, speechSeconds } from './ffmpeg';
 import { FPS } from './playback';
 
@@ -99,17 +100,18 @@ export async function build(video: string, input: string, destination: string, v
     await run(['ffmpeg', '-v', 'error', '-ss', String(timeline[0]!.until - 0.1), '-i', 'video.mp4', '-frames:v', '1', '-update', '1', '-q:v', '2', 'poster.jpg'], output);
     const count = Math.ceil(total / 2), columns = Math.min(10, count), rows = Math.ceil(count / columns);
     const tileHeight = 180, tileWidth = 2 * Math.round(tileHeight / 2 * width / HEIGHT);
+    const tile = (i: number) => ({ x: (i % columns) * tileWidth, y: Math.floor(i / columns) * tileHeight, width: tileWidth, height: tileHeight });
     await run(['ffmpeg', '-v', 'error', '-i', 'video.mp4', '-vf', `fps=1/2:start_time=0:round=up,scale=${tileWidth}:${tileHeight},tile=${columns}x${rows}`,
       '-frames:v', '1', '-update', '1', '-threads', '1', '-q:v', '2', 'thumbnails.jpg'], output);
     if (!(await stat(join(output, 'thumbnails.jpg'))).size) throw new Error('Thumbnail sprite is empty.');
     await writeFile(join(output, 'thumbnails.vtt'), vtt(Array.from({ length: count }, (_, i) => ({
-      start: i * 2, end: Math.min(total, (i + 1) * 2), text: `thumbnails.jpg#xywh=${(i % columns) * tileWidth},${Math.floor(i / columns) * tileHeight},${tileWidth},${tileHeight}` }))));
-    const manifest = { title: review.title, sources: [...media].map(([path, { sha256 }]) => ({ file: basename(path), sha256 })), voiceover: spoken?.voice ?? null,
+      start: i * 2, end: Math.min(total, (i + 1) * 2), text: `thumbnails.jpg#xywh=${Object.values(tile(i)).join()}` }))));
+    const manifest = { title: review.title, links: review.links, sources: [...media].map(([path, { sha256 }]) => ({ file: basename(path), sha256 })), voiceover: spoken?.voice ?? null,
       steps: timeline.map(({ start, end, ...step }) => step.source !== undefined && isImage(step.source) ? step : { start, end, ...step }) };
     await writeFile(join(output, 'timeline.json'), JSON.stringify(manifest, null, 2) + '\n');
     await mkdir(join(output, 'vendor'));
     for (const [name, content] of Object.entries(assets)) await writeFile(join(output, 'vendor', name), Buffer.from(content, 'base64'));
-    await writeFile(join(output, 'index.html'), renderPlayer(template, review.title, width, HEIGHT));
+    await writeFile(join(output, 'index.html'), renderPage(template, { ...review, chapters: timeline, width, height: HEIGHT, tileAt: seconds => tile(Math.ceil(seconds / 2) - 1) }));
     await rm(join(output, 'notes'), { recursive: true, force: true });
     await rm(target, { recursive: true, force: true });
     await rename(output, target);

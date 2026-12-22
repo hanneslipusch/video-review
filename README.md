@@ -46,13 +46,21 @@ In `steps.json`, each step plays its interval of the recording, in seconds, with
 }
 ```
 
-An interval must last as long as its line takes to read or hear, and the build names any step that is too short and about how many words to cut. When you record for the review, run `video-review lines steps.json` first: it prints the seconds each line needs. A step can also show another recording or a PNG card, or a panel of Markdown notes. `video-review --help` lists every input and output.
+An interval must last as long as its line takes to read or hear, and the build names any step that is too short and about how many words to cut. When you record for the review, run `video-review lines steps.json` first: it prints the seconds each line needs. A step can also show another recording or a PNG card, or a panel of Markdown notes.
+
+`links` point to what a review is about: the pull request, the issue, the commit, a live preview. The review and each step take the same list:
+
+```json
+"links": [{ "label": "Issue 7", "url": "https://example.com/issues/7" }]
+```
+
+`video-review --help` lists every input and output.
 
 Serve the `review` folder from any static server, because browsers block its player script on `file://`.
 
 ## What the reviewer gets
 
-`index.html` plays the review at 1.5×, each step at recorded speed in a 16:9 frame, with its caption on the video at least as long as a reader needs. The player works like YouTube: the control bar names the current step, and clicking it lists them all beside the video. Hovering the progress bar previews a step, and [YouTube's keyboard shortcuts](https://support.google.com/youtube/answer/7631406) work, including <kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> between steps; <kbd>?</kbd> lists them. The [Video.js 10](https://videojs.org/) player is bundled, with no CDN.
+`index.html` plays the review at 1.5×, each step at recorded speed in a 16:9 frame, with its caption on the video at least as long as a reader needs. The player works like YouTube: the control bar names the current step, and clicking it lists them all beside the video, with each step's links. The review's own links sit under its title. A link ending in `#t=42` opens the review at second 42, and the page copies one for the moment you're at, so a comment can point at it. Hovering the progress bar previews a step, and [YouTube's keyboard shortcuts](https://support.google.com/youtube/answer/7631406) work, including <kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> between steps; <kbd>?</kbd> lists them. The [Video.js 10](https://videojs.org/) player is bundled, with no CDN.
 
 The folder also holds `video.mp4` for chat, `frames/` with each step's first, middle and last frame, and `preview.gif` at 2.5× for pages that can't play video, such as a pull request. There, link the page first: GitHub shows a GIF over 5 MiB as a broken image.
 
