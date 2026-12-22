@@ -1,20 +1,15 @@
 // Define <video-player> before the UI elements, or they never find their player.
 import './player-element';
 import '@videojs/html/video/neutral-ui';
+import { chapterPanel } from './chapters';
 import { FPS, PLAYBACK_RATE, PLAYBACK_RATES } from './playback';
 
 const video = document.querySelector('video')!;
 // Loading a clip resets playbackRate to defaultPlaybackRate, so set both.
 video.defaultPlaybackRate = video.playbackRate = PLAYBACK_RATE;
 const chapters = [...video.textTracks].find(track => track.kind === 'chapters')!;
-// The page shows the caption under the video, so it never covers the recording; fullscreen has no room there and keeps it on the video.
-const captions = [...video.textTracks].find(track => track.kind === 'captions')!;
-const caption = document.querySelector('#caption')!;
-const showCaption = () => { caption.textContent = captions.mode === 'showing' ? [...captions.activeCues ?? []].map(cue => (cue as VTTCue).getCueAsHTML().textContent).join(' ') : ''; };
-captions.addEventListener('cuechange', showCaption);
-video.textTracks.addEventListener('change', showCaption);
+chapterPanel(video, chapters);
 const shortcuts = document.querySelector('dialog')!;
-document.querySelector('#shortcuts-button')!.addEventListener('click', () => shortcuts.showModal());
 // A modal leaves document listeners live, so keys inside it stop short of the player's shortcuts; ? still closes it.
 shortcuts.addEventListener('keydown', event => { if (event.key !== '?') event.stopPropagation(); });
 // A clicked seek bar keeps focus and takes the arrows and Space for itself; YouTube's shortcuts work on after a click.
