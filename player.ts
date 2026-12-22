@@ -7,6 +7,12 @@ const video = document.querySelector('video')!;
 // Loading a clip resets playbackRate to defaultPlaybackRate, so set both.
 video.defaultPlaybackRate = video.playbackRate = PLAYBACK_RATE;
 const chapters = [...video.textTracks].find(track => track.kind === 'chapters')!;
+// The page shows the caption under the video, so it never covers the recording; fullscreen has no room there and keeps it on the video.
+const captions = [...video.textTracks].find(track => track.kind === 'captions')!;
+const caption = document.querySelector('#caption')!;
+const showCaption = () => { caption.textContent = captions.mode === 'showing' ? [...captions.activeCues ?? []].map(cue => (cue as VTTCue).getCueAsHTML().textContent).join(' ') : ''; };
+captions.addEventListener('cuechange', showCaption);
+video.textTracks.addEventListener('change', showCaption);
 const shortcuts = document.querySelector('dialog')!;
 document.querySelector('#shortcuts-button')!.addEventListener('click', () => shortcuts.showModal());
 // A modal leaves document listeners live, so keys inside it stop short of the player's shortcuts; ? still closes it.
@@ -53,3 +59,6 @@ fetch(video.currentSrc || video.src).then(response => {
   video.playbackRate = playbackRate;
   if (!paused) void video.play();
 }, error => console.warn('video-review: download failed; seeking needs a server with Range support', error));
+
+// Video.js hides the poster at the first play, so a jump before it would show step 1's frame under another step's caption.
+video.addEventListener('seeked', () => { if (video.currentTime > 0) document.querySelector('media-poster')?.remove(); });

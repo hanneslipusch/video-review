@@ -13,7 +13,7 @@ type Chapter = Step & { at: number; until: number; speechSeconds: number };
 
 export function parseReview(value: unknown, duration: number): Review {
   if (!value || typeof value !== 'object' || !('title' in value) || !('steps' in value))
-    throw new Error('Expected {title, steps: [{start, end, chapter, text, source?, notes?}]}. See video-review build --help.');
+    throw new Error('Expected {title, steps: [{start, end, chapter, text, source?, notes?}]}. See video-review --help.');
   if (typeof value.title !== 'string' || !value.title.trim() || value.title.length > 160)
     throw new Error('title must contain 1–160 characters.');
   if (!Array.isArray(value.steps) || !value.steps.length)
@@ -60,7 +60,7 @@ function checkLine(text: unknown, index: number): asserts text is string {
 // Lines alone, to time a recording before it exists.
 export function parseLines(value: unknown): string[] {
   if (!value || typeof value !== 'object' || !('steps' in value) || !Array.isArray(value.steps) || !value.steps.length)
-    throw new Error('Expected {steps: [{text}]}. See video-review build --help.');
+    throw new Error('Expected {steps: [{text}]}. See video-review --help.');
   return value.steps.map((step: unknown, index: number) => {
     const text = step && typeof step === 'object' && 'text' in step ? step.text : undefined;
     checkLine(text, index);
