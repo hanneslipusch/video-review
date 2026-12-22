@@ -14,7 +14,7 @@ type Review = { title: string; links?: Link[]; steps: Step[] };
 export type Chapter = Step & { at: number; until: number; speechSeconds: number };
 
 export function parseReview(value: unknown, duration: number): Review {
-  if (value && typeof value === 'object') onlyFields(value, ['title', 'links', 'steps']);
+  onlyFields(value, ['title', 'links', 'steps']);
   if (!value || typeof value !== 'object' || !('title' in value) || !('steps' in value))
     throw new Error('Expected {title, links?, steps: [{start, end, chapter, text, source?, notes?, links?}]}. See video-review --help.');
   if (typeof value.title !== 'string' || !value.title.trim() || value.title.length > 160)
@@ -23,7 +23,7 @@ export function parseReview(value: unknown, duration: number): Review {
     throw new Error('steps must be a nonempty array.');
   let previousEnd = 0;
   const steps = value.steps.map((step: unknown, index: number): Step => {
-    if (step && typeof step === 'object') onlyFields(step, ['start', 'end', 'chapter', 'text', 'source', 'notes', 'links'], `Step ${index + 1}: `);
+    onlyFields(step, ['start', 'end', 'chapter', 'text', 'source', 'notes', 'links'], `Step ${index + 1}: `);
     if (!step || typeof step !== 'object' || !('chapter' in step) || !('text' in step))
       throw new Error(`Step ${index + 1} needs chapter and text.`);
     const { chapter, text } = step;
@@ -49,7 +49,8 @@ export function parseReview(value: unknown, duration: number): Review {
   return { title: value.title.trim(), ...parseLinks(value), steps };
 }
 
-function onlyFields(owner: object, fields: string[], where = '') {
+function onlyFields(owner: unknown, fields: string[], where = '') {
+  if (!owner || typeof owner !== 'object') return;
   const unknown = Object.keys(owner).find(field => !fields.includes(field));
   if (unknown !== undefined) throw new Error(`${where}unknown field ${JSON.stringify(unknown)}. Use ${fields.join(', ')}.`);
 }
@@ -62,7 +63,7 @@ function parseLinks(owner: object, where = ''): { links?: Link[] } {
   if (!Array.isArray(owner.links)) throw new Error(`${where}links must be an array of {icon?, label, url}.`);
   return { links: owner.links.map((link: unknown, index): Link => {
     const { icon, label, url } = (link ?? {}) as Record<string, unknown>;
-    onlyFields(link ?? {}, ['icon', 'label', 'url'], `${where}link ${index + 1}: `);
+    onlyFields(link, ['icon', 'label', 'url'], `${where}link ${index + 1}: `);
     if (icon !== undefined && !isIcon(icon)) throw new Error(`${where}link ${index + 1} has an unknown icon. Use one of ${Object.keys(ICONS).join(', ')}.`);
     if (typeof label !== 'string' || !label.trim() || label.length > LINK_LABEL_LIMIT || /[\u0000-\u001f]/.test(label))
       throw new Error(`${where}link ${index + 1} needs a label of 1–${LINK_LABEL_LIMIT} characters on one line.`);

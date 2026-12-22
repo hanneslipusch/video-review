@@ -2,7 +2,7 @@
 
 Turn an agent's screen recording into a narrated review video that someone can check in under a minute.
 
-![A review page plays a todo app moving an invoice to Friday, with captions on the video. Clicking the step name opens every step beside it, each with links to its code and design. The pull request, issue, design and live preview are linked under the title.](docs/demo.gif)
+![A review page plays a todo app moving an invoice to Friday, with captions on the video. Clicking the step name opens every step beside it, some with links to their code and design. The pull request, issue, design and live preview are linked under the title.](docs/demo.gif)
 
 This review shows a task moved by asking for it, then undone. One command built it from a recording and a `steps.json`.
 

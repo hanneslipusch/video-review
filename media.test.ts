@@ -94,6 +94,7 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
     }
     // Each step's own second opens that step alone, by link and from the chapter list.
     const server = Bun.serve({ port: 0, fetch: async request => {
+      if (request.url.endsWith('/held')) return new Promise<Response>(() => {});
       const file = Bun.file(join(out, new URL(request.url).pathname));
       return await file.exists() ? new Response(file) : new Response(null, { status: 404 });
     } });
@@ -138,6 +139,15 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
         }
         return wrong; })()`);
       expect(wrong).toEqual([]);
+      // Before the browser reports the new frame: straight after a seek, between fast keys, and before anything has loaded.
+      expect(await page.evaluate(`(async () => {
+        const video = document.querySelector('video'), frame = () => Math.floor(video.currentTime * 30), copy = () => { document.querySelector('#copy-link').click(); return Math.floor(copied * 30); };
+        let copied; navigator.clipboard.writeText = async link => { copied = Number(new URL(link).hash.slice(3)); };
+        const press = (code, times) => { for (let i = 0; i < times; i++) document.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true })); };
+        const seeked = new Promise(done => video.addEventListener('seeked', done, { once: true })); video.currentTime = 40.5 / 30; await seeked;
+        const result = [copy()]; press('Period', 10); result.push(frame(), copy()); press('Comma', 3); result.push(frame());
+        video.src = '/held'; location.hash = ''; location.hash = '#t=1.05'; await new Promise(done => setTimeout(done)); result.push(copy()); press('Period', 1); result.push(frame());
+        return result; })()`)).toEqual([40, 50, 50, 47, 31, 32]);
     } finally { await server.stop(true); }
     expect(await readFile(join(out, 'vendor', 'lucide-LICENSE.txt'), 'utf8')).toContain('Cole Bemis');
     await writeFile(join(out, 'steps.json'), JSON.stringify({ title: 'Inside', steps: [step] }));

@@ -23,7 +23,8 @@ test('the review and its steps take the same links, and one that could run scrip
   expect([review.links, review.steps[0]!.links]).toEqual([links, links]);
   for (const url of ['javascript:alert(1)', '/issues/7', undefined])
     expect(() => parseReview({ title: 'Review', steps: [{ ...step, links: [{ label: 'Issue', url }] }] }, 1)).toThrow('Step 1: link 1 needs a full http or https url.');
-  expect(() => parseReview({ title: 'Review', links: [null], steps: [step] }, 1)).toThrow('link 1 needs a label');
+  for (const link of [null, 'Code'])
+    expect(() => parseReview({ title: 'Review', links: [link], steps: [step] }, 1)).toThrow('link 1 needs a label');
   for (const icon of ['toString', 'octocat', null])
     expect(() => parseReview({ title: 'Review', links: [{ ...links[0], icon }], steps: [step] }, 1)).toThrow('link 1 has an unknown icon. Use one of github, ');
 });
