@@ -2,14 +2,13 @@
 import './player-element';
 import '@videojs/html/video/neutral-ui';
 import { chapterPanel } from './chapters';
-import { moments } from './moments';
+import { moments, seek } from './moments';
 import { FPS, PLAYBACK_RATE, PLAYBACK_RATES } from './playback';
 
 const video = document.querySelector('video')!;
 // Loading a clip resets playbackRate to defaultPlaybackRate, so set both.
 video.defaultPlaybackRate = video.playbackRate = PLAYBACK_RATE;
-const chapters = [...video.textTracks].find(track => track.kind === 'chapters')!;
-chapterPanel(video);
+const starts = chapterPanel(video);
 moments(video);
 const shortcuts = document.querySelector('dialog')!;
 // A modal leaves document listeners live, so keys inside it stop short of the player's shortcuts; ? still closes it.
@@ -35,11 +34,10 @@ document.addEventListener('keydown', event => {
     video.currentTime += (forward ? 1 : -1) / FPS;
   } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && event[chapterKey]) {
     // Like YouTube, back goes to the previous chapter's start, however far into this one.
-    const starts = [...chapters.cues ?? []].map(cue => cue.startTime);
     const current = starts.findLastIndex(start => start <= video.currentTime + 0.5 / FPS);
     const target = starts[forward ? current + 1 : Math.max(0, current - 1)];
     if (target === undefined) return;
-    video.currentTime = target;
+    seek(video, target);
   } else return;
   event.preventDefault();
 });

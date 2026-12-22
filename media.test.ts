@@ -92,6 +92,28 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
       const rgb = await readFile(file);
       expect(rgb[channel]!).toBeGreaterThan(Math.max(...rgb.subarray(0, 3).filter((_, j) => j !== channel)));
     }
+    // Each step's own second opens that step alone, by link and from the chapter list.
+    const server = Bun.serve({ port: 0, fetch: async request => {
+      const file = Bun.file(join(out, new URL(request.url).pathname));
+      return await file.exists() ? new Response(file) : new Response(null, { status: 404 });
+    } });
+    try {
+      await using page = new Bun.WebView({ width: 1280, height: 800 });
+      const shown = `new Promise(done => { const video = document.querySelector('video'), start = Date.now(); const read = () => {
+        const cues = video.textTracks[0].activeCues; if ((video.seeking || !cues?.length) && Date.now() - start < 3000) return setTimeout(read, 50);
+        done([[...cues ?? []].map(cue => cue.id).join(), document.querySelector('#chapter').textContent, [...document.querySelectorAll('#chapters li')].findIndex(row => row.ariaCurrent)].join('|')); }; setTimeout(read, 300); })`;
+      for (const [i, s] of timeline.steps.entries()) {
+        const step = `${i + 1}|${s.chapter}|${i}`;
+        await page.navigate('about:blank');
+        await page.navigate(`${server.url}index.html#t=${s.at}`);
+        expect(await page.evaluate(shown)).toBe(step);
+        await page.evaluate(`document.querySelectorAll('#chapters li>a')[${i}].click()`);
+        expect(await page.evaluate(shown)).toBe(step);
+      }
+    } finally { await server.stop(true); }
+    await writeFile(join(out, 'steps.json'), JSON.stringify({ title: 'Inside', steps: [step] }));
+    for (const [inside, target, reason] of [[input, input, 'not a directory'], [join(out, 'steps.json'), out, 'holds the input steps.json']])
+      expect(() => run(['bun', 'bin/video-review', 'build', join(dir, 'main.mp4'), inside!, '--out', target!, '--captions-only'])).toThrow(reason!);
     await writeFile(join(dir, 'long.md'), '- line\n'.repeat(60));
     for (const invalid of [{ ...step, source: 'other.mp4', end: 5 }, { ...card, start: 0 }, { ...step, notes: 'long.md' }]) {
       await writeFile(input, JSON.stringify({ title: 'Invalid', steps: [invalid] }));

@@ -1,8 +1,14 @@
-// A link ending in #t=42 opens the review at second 42: https://www.w3.org/TR/media-frags/#naming-time
+import { FPS } from './playback';
+
+// Half a frame in, since at the exact second a step starts the browser also shows the previous step's caption.
+export const seek = (video: HTMLVideoElement, seconds: number) => { video.currentTime = seconds + 0.5 / FPS; };
+
+// A link ending in #t=42 opens the review at second 42. Of the Media Fragments times, only plain seconds:
+// https://www.w3.org/TR/media-frags/#naming-time
 export function moments(video: HTMLVideoElement) {
   const open = (hash: string) => {
     const seconds = /^#t=(\d+(?:\.\d+)?)$/.exec(hash)?.[1];
-    if (seconds !== undefined) video.currentTime = Number(seconds);
+    if (seconds !== undefined) seek(video, Number(seconds));
   };
   open(location.hash);
   addEventListener('hashchange', () => open(location.hash));
@@ -12,14 +18,16 @@ export function moments(video: HTMLVideoElement) {
     if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     open(link.hash);
+    // A focused link keeps Space from the player.
+    link.blur();
   });
 
   const copy = document.querySelector<HTMLButtonElement>('#copy-link')!;
   copy.addEventListener('click', async () => {
     copy.blur();
-    // The address bar holds the link too, where the clipboard needs HTTPS.
-    history.replaceState(null, '', `#t=${Math.floor(video.currentTime * 10) / 10}`);
-    await navigator.clipboard.writeText(location.href);
+    const link = new URL(`#t=${Number(video.currentTime.toFixed(3))}`, location.href).href;
+    // Browsers offer the clipboard only over HTTPS or on localhost, and can refuse it.
+    try { await navigator.clipboard.writeText(link); } catch { prompt('Link to this moment', link); return; }
     copy.toggleAttribute('data-copied', true);
     setTimeout(() => copy.toggleAttribute('data-copied', false), 1500);
   });

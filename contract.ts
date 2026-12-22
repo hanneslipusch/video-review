@@ -5,8 +5,8 @@ export const CHAPTER_LIMIT = 20, LINK_LABEL_LIMIT = 40;
 // https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide
 // https://partnerhelp.netflixstudios.com/hc/en-us/articles/215758617-Timed-Text-Style-Guide-General-Requirements
 const READING_CHARACTERS_PER_SECOND = 17, SHORTEST_LINE_SECONDS = 5 / 6, SPEECH_TAIL_SECONDS = 0.5;
-// An image step has no interval: it carries start 0 and end 1, and shows for as long as its line needs.
 export type Link = { label: string; url: string };
+// An image step has no interval: it carries start 0 and end 1, and shows for as long as its line needs.
 type Step = { start: number; end: number; chapter: string; text: string; source?: string; notes?: string; links?: Link[] };
 export const isImage = (path: string) => /\.(png|jpe?g)$/i.test(path);
 type Review = { title: string; links?: Link[]; steps: Step[] };
@@ -54,7 +54,7 @@ function parseLinks(owner: object, where = ''): { links?: Link[] } {
     const { label, url } = (link ?? {}) as Record<string, unknown>;
     if (typeof label !== 'string' || !label.trim() || label.length > LINK_LABEL_LIMIT || /[\u0000-\u001f]/.test(label))
       throw new Error(`${where}link ${index + 1} needs a label of 1–${LINK_LABEL_LIMIT} characters on one line.`);
-    if (typeof url !== 'string' || !/^https?:$/.test(URL.parse(url)?.protocol ?? ''))
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || !URL.canParse(url))
       throw new Error(`${where}link ${index + 1} needs a full http or https url.`);
     return { label: label.trim(), url };
   }) };
@@ -127,14 +127,3 @@ export const edge = (seconds: number) => Math.ceil(seconds * 1000 - 1e-6) / 1000
 export function chaptersVtt(chapters: Chapter[]): string {
   return vtt(chapters.map((s, i) => ({ id: i + 1, start: edge(s.at), end: edge(s.until), text: s.chapter })));
 }
-
-// A step's note as the page drawn beside its footage. Raw HTML shows as text, so a logged <Tag> stays visible.
-// Options: https://bun.com/docs/runtime/markdown
-export const notePage = (chapter: string, markdown: string, background: string) => `<!doctype html><meta charset="utf-8"><style>
-body{margin:0;padding:24px;font:24px/1.45 system-ui,sans-serif;color:#20302a;background:${background}}
-article{padding:20px 22px;border:2px solid #e1e5e0;border-radius:16px;background:#fff}
-h2{margin:0 0 16px;font-size:20px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#5c6a60}
-p,ul,ol,pre,table{margin:0 0 18px}article>:last-child{margin-bottom:0}ul,ol{padding-left:30px}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:8px 12px 8px 0;border-bottom:2px solid #e9ece8;text-align:left;vertical-align:top}th{font-weight:600}
-code{font:20px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}pre{padding:10px 12px;border-radius:10px;background:#f3f5f2;white-space:pre-wrap}
-</style><article><h2>${Bun.escapeHTML(chapter)}</h2>${Bun.markdown.html(markdown, { noHtmlBlocks: true, noHtmlSpans: true, autolinks: true })}</article>`;

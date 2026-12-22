@@ -1,15 +1,15 @@
 import { mkdir, readdir, realpath, rename, rm, readFile, writeFile, stat } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { assets, template } from './assets.generated';
 import { speakAll, type Provider } from './voiceover';
-import { isImage, notePage, parseReview, pace, vtt, chaptersVtt } from './contract';
-import { renderPage } from './page';
+import { isImage, parseReview, pace, vtt, chaptersVtt } from './contract';
+import { notePage, renderPage } from './page';
 import { probe, requireFFmpeg, run, speechSeconds } from './ffmpeg';
 import { FPS } from './playback';
 
-const PREVIEW_RATE = 2.5;
+const PREVIEW_RATE = 2.5, THUMBNAIL_SECONDS = 2;
 // A 16:9 frame fills common screens in fullscreen; every source fits inside it.
 export const WIDTH = 1920, HEIGHT = 1080;
 // A review with notes widens its frame by a panel on the right, so the footage keeps its size.
@@ -59,9 +59,11 @@ export async function build(video: string, input: string, destination: string, v
   }
   // Fail before paid speech when this FFmpeg lacks libx264.
   await run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=s=2x2:d=0.04', '-c:v', 'libx264', '-f', 'null', '-']);
-  const existing = await readdir(target).catch(() => null);
+  const existing = await readdir(target).catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error; return null; });
   if (existing?.length && !existing.includes('timeline.json'))
     throw new Error(`${target} exists and is not a video-review output. Choose another --out directory.`);
+  if (existing) for (const path of [await realpath(input), ...media.keys()])
+    if (path.startsWith(await realpath(target) + sep)) throw new Error(`${target} holds the input ${basename(path)}, which building there would delete. Choose another --out directory.`);
   // Build beside the target, so a failed rebuild keeps the previous review.
   const output = `${target}.partial-${process.pid}`;
   await mkdir(dirname(target), { recursive: true });
@@ -98,20 +100,20 @@ export async function build(video: string, input: string, destination: string, v
     for (const [index] of timeline.entries())
       if (!(await stat(join(output, 'frames', `${index + 1}.jpg`)).catch(() => null))?.size) throw new Error(`Frames for step ${index + 1} are missing.`);
     await run(['ffmpeg', '-v', 'error', '-ss', String(timeline[0]!.until - 0.1), '-i', 'video.mp4', '-frames:v', '1', '-update', '1', '-q:v', '2', 'poster.jpg'], output);
-    const count = Math.ceil(total / 2), columns = Math.min(10, count), rows = Math.ceil(count / columns);
+    const count = Math.ceil(total / THUMBNAIL_SECONDS), columns = Math.min(10, count), rows = Math.ceil(count / columns);
     const tileHeight = 180, tileWidth = 2 * Math.round(tileHeight / 2 * width / HEIGHT);
     const tile = (i: number) => ({ x: (i % columns) * tileWidth, y: Math.floor(i / columns) * tileHeight, width: tileWidth, height: tileHeight });
-    await run(['ffmpeg', '-v', 'error', '-i', 'video.mp4', '-vf', `fps=1/2:start_time=0:round=up,scale=${tileWidth}:${tileHeight},tile=${columns}x${rows}`,
+    await run(['ffmpeg', '-v', 'error', '-i', 'video.mp4', '-vf', `fps=1/${THUMBNAIL_SECONDS}:start_time=0:round=up,scale=${tileWidth}:${tileHeight},tile=${columns}x${rows}`,
       '-frames:v', '1', '-update', '1', '-threads', '1', '-q:v', '2', 'thumbnails.jpg'], output);
     if (!(await stat(join(output, 'thumbnails.jpg'))).size) throw new Error('Thumbnail sprite is empty.');
     await writeFile(join(output, 'thumbnails.vtt'), vtt(Array.from({ length: count }, (_, i) => ({
-      start: i * 2, end: Math.min(total, (i + 1) * 2), text: `thumbnails.jpg#xywh=${Object.values(tile(i)).join()}` }))));
+      start: i * THUMBNAIL_SECONDS, end: Math.min(total, (i + 1) * THUMBNAIL_SECONDS), text: `thumbnails.jpg#xywh=${Object.values(tile(i)).join()}` }))));
     const manifest = { title: review.title, links: review.links, sources: [...media].map(([path, { sha256 }]) => ({ file: basename(path), sha256 })), voiceover: spoken?.voice ?? null,
       steps: timeline.map(({ start, end, ...step }) => step.source !== undefined && isImage(step.source) ? step : { start, end, ...step }) };
     await writeFile(join(output, 'timeline.json'), JSON.stringify(manifest, null, 2) + '\n');
     await mkdir(join(output, 'vendor'));
     for (const [name, content] of Object.entries(assets)) await writeFile(join(output, 'vendor', name), Buffer.from(content, 'base64'));
-    await writeFile(join(output, 'index.html'), renderPage(template, { ...review, chapters: timeline, width, height: HEIGHT, tileAt: seconds => tile(Math.ceil(seconds / 2) - 1) }));
+    await writeFile(join(output, 'index.html'), renderPage(template, { ...review, chapters: timeline, width, height: HEIGHT, tileAt: seconds => tile(Math.ceil(seconds / THUMBNAIL_SECONDS) - 1) }));
     await rm(join(output, 'notes'), { recursive: true, force: true });
     await rm(target, { recursive: true, force: true });
     await rename(output, target);
