@@ -1,10 +1,8 @@
 import { FPS } from './playback';
 
-// Lands in the middle of the frame shown at that second, since on its edge the browser also shows the previous step's
-// caption. 0.05 of a frame absorbs seconds rounded to a millisecond.
-export const seek = (video: HTMLVideoElement, seconds: number) => {
-  video.currentTime = (Math.floor(seconds * FPS + 0.05) + 0.5) / FPS;
-};
+// The middle of the frame shown at that second, since on its edge the browser also shows the previous step's caption.
+const midFrame = (seconds: number) => (Math.floor(seconds * FPS + 1e-6) + 0.5) / FPS;
+export const seek = (video: HTMLVideoElement, seconds: number) => { video.currentTime = midFrame(seconds); };
 
 // A link ending in #t=42 opens the review at second 42. Of the Media Fragments times, only plain seconds:
 // https://www.w3.org/TR/media-frags/#naming-time
@@ -28,7 +26,7 @@ export function moments(video: HTMLVideoElement) {
   const copy = document.querySelector<HTMLButtonElement>('#copy-link')!;
   copy.addEventListener('click', async () => {
     copy.blur();
-    const link = new URL(`#t=${Number(video.currentTime.toFixed(3))}`, location.href).href;
+    const link = new URL(`#t=${midFrame(video.currentTime).toFixed(3)}`, location.href).href;
     // Browsers offer the clipboard only over HTTPS or on localhost, and can refuse it.
     try { await navigator.clipboard.writeText(link); } catch { prompt('Link to this moment', link); return; }
     copy.toggleAttribute('data-copied', true);

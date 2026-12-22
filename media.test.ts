@@ -109,8 +109,11 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
       };
       for (const [i, s] of timeline.steps.entries()) {
         const step = `${i + 1}|${s.chapter}|${i}`;
-        for (const second of [s.at, s.until - 0.02]) {
+        for (const second of [s.at, s.until - 0.001]) {
           expect(await open(`#t=${second}`)).toBe(step);
+          // Playing or dragging the seek bar can stop anywhere within a frame.
+          await page.evaluate(`document.querySelector('video').currentTime = ${second + 0.0005}`);
+          expect(await page.evaluate(shown)).toBe(step);
           const copied = await page.evaluate(`new Promise(done => { navigator.clipboard.writeText = async link => done(new URL(link).hash); document.querySelector('#copy-link').click(); })`);
           expect(await open(String(copied))).toBe(step);
         }
