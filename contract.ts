@@ -1,29 +1,33 @@
+import { ICONS, type Icon } from './icons';
 import { FPS, PLAYBACK_RATE } from './playback';
 
-export const CHAPTER_LIMIT = 20;
+export const CHAPTER_LIMIT = 20, LINK_LABEL_LIMIT = 40;
 // Netflix's adult reading speed and shortest subtitle event, in watching time at PLAYBACK_RATE:
 // https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide
 // https://partnerhelp.netflixstudios.com/hc/en-us/articles/215758617-Timed-Text-Style-Guide-General-Requirements
 const READING_CHARACTERS_PER_SECOND = 17, SHORTEST_LINE_SECONDS = 5 / 6, SPEECH_TAIL_SECONDS = 0.5;
+export type Link = { icon?: Icon; label: string; url: string };
 // An image step has no interval: it carries start 0 and end 1, and shows for as long as its line needs.
-type Step = { start: number; end: number; chapter: string; text: string; source?: string; notes?: string };
+type Step = { start: number; end: number; chapter: string; text: string; source?: string; notes?: string; links?: Link[] };
 export const isImage = (path: string) => /\.(png|jpe?g)$/i.test(path);
-type Review = { title: string; steps: Step[] };
-type Chapter = Step & { at: number; until: number; speechSeconds: number };
+type Review = { title: string; links?: Link[]; steps: Step[] };
+export type Chapter = Step & { at: number; until: number; speechSeconds: number };
 
 export function parseReview(value: unknown, duration: number): Review {
+  onlyFields(value, ['title', 'links', 'steps']);
   if (!value || typeof value !== 'object' || !('title' in value) || !('steps' in value))
-    throw new Error('Expected {title, steps: [{start, end, chapter, text, source?, notes?}]}. See video-review build --help.');
+    throw new Error('Expected {title, links?, steps: [{start, end, chapter, text, source?, notes?, links?}]}. See video-review --help.');
   if (typeof value.title !== 'string' || !value.title.trim() || value.title.length > 160)
     throw new Error('title must contain 1–160 characters.');
   if (!Array.isArray(value.steps) || !value.steps.length)
     throw new Error('steps must be a nonempty array.');
   let previousEnd = 0;
   const steps = value.steps.map((step: unknown, index: number): Step => {
+    onlyFields(step, ['start', 'end', 'chapter', 'text', 'source', 'notes', 'links'], `Step ${index + 1}: `);
     if (!step || typeof step !== 'object' || !('chapter' in step) || !('text' in step))
       throw new Error(`Step ${index + 1} needs chapter and text.`);
     const { chapter, text } = step;
-    const source = localPath(step, 'source', index), notes = localPath(step, 'notes', index);
+    const source = localPath(step, 'source', index), notes = localPath(step, 'notes', index), links = parseLinks(step, `Step ${index + 1}: `);
     const image = source !== undefined && isImage(source);
     if (image && ('start' in step || 'end' in step))
       throw new Error(`Step ${index + 1}: an image step takes no start or end; it shows for as long as its line needs.`);
@@ -40,9 +44,33 @@ export function parseReview(value: unknown, duration: number): Review {
     if (typeof chapter !== 'string' || !chapter.trim() || chapter.length > CHAPTER_LIMIT || /[\r\n\u0000-\u001f]|-->/.test(chapter))
       throw new Error(`Step ${index + 1}: chapter must be one line of 1–${CHAPTER_LIMIT} characters without VTT delimiters.`);
     if (source === undefined) previousEnd = end;
-    return { start, end, chapter: chapter.trim(), text: text.trim(), ...(source === undefined ? {} : { source }), ...(notes === undefined ? {} : { notes }) };
+    return { start, end, chapter: chapter.trim(), text: text.trim(), ...(source === undefined ? {} : { source }), ...(notes === undefined ? {} : { notes }), ...links };
   });
-  return { title: value.title.trim(), steps };
+  return { title: value.title.trim(), ...parseLinks(value), steps };
+}
+
+function onlyFields(owner: unknown, fields: string[], where = '') {
+  if (!owner || typeof owner !== 'object') return;
+  const unknown = Object.keys(owner).find(field => !fields.includes(field));
+  if (unknown !== undefined) throw new Error(`${where}unknown field ${JSON.stringify(unknown)}. Use ${fields.join(', ')}.`);
+}
+
+const isIcon = (value: unknown): value is Icon => typeof value === 'string' && Object.hasOwn(ICONS, value);
+
+// The review and each step take the same links.
+function parseLinks(owner: object, where = ''): { links?: Link[] } {
+  if (!('links' in owner)) return {};
+  if (!Array.isArray(owner.links)) throw new Error(`${where}links must be an array of {icon?, label, url}.`);
+  return { links: owner.links.map((link: unknown, index): Link => {
+    const { icon, label, url } = (link ?? {}) as Record<string, unknown>;
+    onlyFields(link, ['icon', 'label', 'url'], `${where}link ${index + 1}: `);
+    if (icon !== undefined && !isIcon(icon)) throw new Error(`${where}link ${index + 1} has an unknown icon. Use one of ${Object.keys(ICONS).join(', ')}.`);
+    if (typeof label !== 'string' || !label.trim() || label.length > LINK_LABEL_LIMIT || /[\u0000-\u001f]/.test(label))
+      throw new Error(`${where}link ${index + 1} needs a label of 1–${LINK_LABEL_LIMIT} characters on one line.`);
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || !URL.canParse(url))
+      throw new Error(`${where}link ${index + 1} needs a full http or https url.`);
+    return { ...(icon === undefined ? {} : { icon }), label: label.trim(), url };
+  }) };
 }
 
 function localPath(step: object, name: 'source' | 'notes', index: number) {
@@ -60,7 +88,7 @@ function checkLine(text: unknown, index: number): asserts text is string {
 // Lines alone, to time a recording before it exists.
 export function parseLines(value: unknown): string[] {
   if (!value || typeof value !== 'object' || !('steps' in value) || !Array.isArray(value.steps) || !value.steps.length)
-    throw new Error('Expected {steps: [{text}]}. See video-review build --help.');
+    throw new Error('Expected {steps: [{text}]}. See video-review --help.');
   return value.steps.map((step: unknown, index: number) => {
     const text = step && typeof step === 'object' && 'text' in step ? step.text : undefined;
     checkLine(text, index);
@@ -106,29 +134,9 @@ export function vtt(cues: { start: number; end: number; text: string; id?: numbe
     `${id === undefined ? '' : `${id}\n`}${vttTime(start)} --> ${vttTime(end)}${settings && ` ${settings}`}\n${text}\n`).join('\n')}`;
 }
 
+// Round edges up, so the last chapter reaches the end of the media and the player adds no unlabelled segment.
+export const edge = (seconds: number) => Math.ceil(seconds * 1000 - 1e-6) / 1000;
+
 export function chaptersVtt(chapters: Chapter[]): string {
-  // Round edges up, so the last chapter reaches the end of the media and the player adds no unlabelled segment.
-  const edge = (seconds: number) => Math.ceil(seconds * 1000 - 1e-6) / 1000;
   return vtt(chapters.map((s, i) => ({ id: i + 1, start: edge(s.at), end: edge(s.until), text: s.chapter })));
-}
-
-// A step's note as the page drawn beside its footage. Raw HTML shows as text, so a logged <Tag> stays visible.
-// Options: https://bun.com/docs/runtime/markdown
-export const notePage = (chapter: string, markdown: string, background: string) => `<!doctype html><meta charset="utf-8"><style>
-body{margin:0;padding:24px;font:24px/1.45 system-ui,sans-serif;color:#20302a;background:${background}}
-article{padding:20px 22px;border:2px solid #e1e5e0;border-radius:16px;background:#fff}
-h2{margin:0 0 16px;font-size:20px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#5c6a60}
-p,ul,ol,pre,table{margin:0 0 18px}article>:last-child{margin-bottom:0}ul,ol{padding-left:30px}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:8px 12px 8px 0;border-bottom:2px solid #e9ece8;text-align:left;vertical-align:top}th{font-weight:600}
-code{font:20px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}pre{padding:10px 12px;border-radius:10px;background:#f3f5f2;white-space:pre-wrap}
-</style><article><h2>${Bun.escapeHTML(chapter)}</h2>${Bun.markdown.html(markdown, { noHtmlBlocks: true, noHtmlSpans: true, autolinks: true })}</article>`;
-
-// The page keeps today's player height for a wider frame: 1120 px wide, less its padding, at 16:9.
-export function renderPlayer(template: string, title: string, width: number, height: number) {
-  const divisor = (a: number, b: number): number => b ? divisor(b, a % b) : a;
-  const values: Record<string, string> = {
-    TITLE: Bun.escapeHTML(title), ASPECT: `${width / divisor(width, height)}/${height / divisor(width, height)}`,
-    PAGE: String(Math.round(48 + 1072 * 9 / 16 * width / height)),
-  };
-  return template.replace(/\{\{(TITLE|ASPECT|PAGE)\}\}/g, (_, key: string) => values[key]!);
 }

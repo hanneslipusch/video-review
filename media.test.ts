@@ -92,6 +92,70 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
       const rgb = await readFile(file);
       expect(rgb[channel]!).toBeGreaterThan(Math.max(...rgb.subarray(0, 3).filter((_, j) => j !== channel)));
     }
+    // Each step's own second opens that step alone, by link and from the chapter list.
+    const server = Bun.serve({ port: 0, fetch: async request => {
+      if (request.url.endsWith('/held')) return new Promise<Response>(() => {});
+      const file = Bun.file(join(out, new URL(request.url).pathname));
+      return await file.exists() ? new Response(file) : new Response(null, { status: 404 });
+    } });
+    try {
+      await using page = new Bun.WebView({ width: 1280, height: 800 });
+      const shown = `new Promise(done => { const video = document.querySelector('video'), start = Date.now(); const read = () => {
+        const cues = video.textTracks[0].activeCues; if ((video.seeking || !cues?.length) && Date.now() - start < 3000) return setTimeout(read, 50);
+        done([[...cues ?? []].map(cue => cue.id).join(), document.querySelector('#chapter').textContent, [...document.querySelectorAll('#chapters li')].findIndex(row => row.ariaCurrent)].join('|')); }; setTimeout(read, 300); })`;
+      const open = async (hash: string) => {
+        await page.navigate('about:blank');
+        await page.navigate(`${server.url}index.html${hash}`);
+        return page.evaluate(shown);
+      };
+      for (const [i, s] of timeline.steps.entries()) {
+        const step = `${i + 1}|${s.chapter}|${i}`;
+        for (const second of [s.at, s.until - 0.001]) {
+          expect(await open(`#t=${second}`)).toBe(step);
+          // Playing or dragging the seek bar can stop anywhere within a frame.
+          await page.evaluate(`document.querySelector('video').currentTime = ${second + 0.0005}`);
+          expect(await page.evaluate(shown)).toBe(step);
+          const copied = await page.evaluate(`new Promise(done => { navigator.clipboard.writeText = async link => done(new URL(link).hash); document.querySelector('#copy-link').click(); })`);
+          expect(await open(String(copied))).toBe(step);
+        }
+        await page.evaluate(`document.querySelectorAll('#chapters li>a')[${i}].click()`);
+        expect(await page.evaluate(shown)).toBe(step);
+      }
+      // Against the frame the browser really shows, from frame edges, where currentTime can name the one beside it, and from the video's end.
+      const last = Math.round(timeline.steps.at(-1).until * 30) - 1;
+      const wrong = await page.evaluate(`(async () => {
+        const video = document.querySelector('video'), wrong = [];
+        const after = async act => { const seeked = new Promise(done => video.addEventListener('seeked', done, { once: true })); act(); await seeked;
+          // As a seek ends, Chromium can hand over the previous frame for an instant.
+          for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+          const frame = new VideoFrame(video), shown = Math.round(frame.timestamp * 30 / 1e6); frame.close(); return shown; };
+        const press = code => after(() => document.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true })));
+        let copied; navigator.clipboard.writeText = async link => { copied = new URL(link).hash; };
+        for (const at of [...Array(60).keys(), ${last - 1}, ${last}, ${last + 1}]) {
+          const go = () => after(() => { video.currentTime = at / 30; });
+          const frame = await go(); document.querySelector('#copy-link').click();
+          const back = await press('Comma'); await go(); const on = await press('Period');
+          const link = await after(() => { location.hash = ''; location.hash = copied; });
+          if ([back, on, link].join() !== [Math.max(0, frame - 1), Math.min(frame + 1, ${last}), frame].join()) wrong.push([at, frame, back, on, link]);
+        }
+        return wrong; })()`);
+      expect(wrong).toEqual([]);
+      // Straight after a seek, between fast keys, and before anything has loaded.
+      expect(await page.evaluate(`(async () => {
+        const video = document.querySelector('video'), frame = () => Math.floor(video.currentTime * 30), copy = () => { document.querySelector('#copy-link').click(); return Math.floor(copied * 30); };
+        let copied; navigator.clipboard.writeText = async link => { copied = Number(new URL(link).hash.slice(3)); };
+        const press = (code, times) => { for (let i = 0; i < times; i++) document.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true })); };
+        const seeked = new Promise(done => video.addEventListener('seeked', done, { once: true })); video.currentTime = 40.5 / 30; await seeked;
+        const result = [copy()]; press('Period', 10); result.push(frame(), copy()); press('Comma', 3); result.push(frame());
+        video.src = '/held'; location.hash = ''; location.hash = '#t=1.05'; await new Promise(done => setTimeout(done)); result.push(copy()); press('Period', 1); result.push(frame());
+        return result; })()`)).toEqual([40, 50, 50, 47, 31, 32]);
+    } finally { await server.stop(true); }
+    expect(await readFile(join(out, 'vendor', 'lucide-LICENSE.txt'), 'utf8')).toContain('Cole Bemis');
+    await writeFile(join(out, 'steps.json'), JSON.stringify({ title: 'Inside', steps: [step] }));
+    await writeFile(join(out, 'note.md'), 'Kept.');
+    await writeFile(join(dir, 'noted.json'), JSON.stringify({ title: 'Noted', steps: [{ ...step, notes: 'review/note.md' }] }));
+    for (const [inside, target, reason] of [[input, input, 'not a directory'], [join(out, 'steps.json'), out, 'holds the input steps.json'], [join(dir, 'noted.json'), out, 'holds the input note.md']])
+      expect(() => run(['bun', 'bin/video-review', 'build', join(dir, 'main.mp4'), inside!, '--out', target!, '--captions-only'])).toThrow(reason!);
     await writeFile(join(dir, 'long.md'), '- line\n'.repeat(60));
     for (const invalid of [{ ...step, source: 'other.mp4', end: 5 }, { ...card, start: 0 }, { ...step, notes: 'long.md' }]) {
       await writeFile(input, JSON.stringify({ title: 'Invalid', steps: [invalid] }));
@@ -99,7 +163,7 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
       expect(JSON.parse(await readFile(join(out, 'timeline.json'), 'utf8')).title).toBe('Mixed');
     }
   } finally { await rm(dir, { recursive: true, force: true }); }
-}, 30_000);
+}, 120_000);
 
 test('a review longer than one frame-picking run keeps every step its own frames', async () => {
   const dir = await mkdtemp(join(process.cwd(), 'long-test-'));

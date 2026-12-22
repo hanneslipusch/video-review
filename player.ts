@@ -1,14 +1,16 @@
 // Define <video-player> before the UI elements, or they never find their player.
 import './player-element';
 import '@videojs/html/video/neutral-ui';
-import { FPS, PLAYBACK_RATE, PLAYBACK_RATES } from './playback';
+import { chapterPanel } from './chapters';
+import { moments, seek, stepFrame } from './moments';
+import { PLAYBACK_RATE, PLAYBACK_RATES } from './playback';
 
 const video = document.querySelector('video')!;
 // Loading a clip resets playbackRate to defaultPlaybackRate, so set both.
 video.defaultPlaybackRate = video.playbackRate = PLAYBACK_RATE;
-const chapters = [...video.textTracks].find(track => track.kind === 'chapters')!;
+const { starts, current } = chapterPanel(video);
+moments(video);
 const shortcuts = document.querySelector('dialog')!;
-document.querySelector('#shortcuts-button')!.addEventListener('click', () => shortcuts.showModal());
 // A modal leaves document listeners live, so keys inside it stop short of the player's shortcuts; ? still closes it.
 shortcuts.addEventListener('keydown', event => { if (event.key !== '?') event.stopPropagation(); });
 // A clicked seek bar keeps focus and takes the arrows and Space for itself; YouTube's shortcuts work on after a click.
@@ -29,14 +31,12 @@ document.addEventListener('keydown', event => {
   } else if (step && event.shiftKey) {
     video.playbackRate = Math.min(PLAYBACK_RATES.at(-1)!, Math.max(0.25, video.playbackRate + (forward ? 0.25 : -0.25)));
   } else if (step && video.paused) {
-    video.currentTime += (forward ? 1 : -1) / FPS;
+    stepFrame(video, forward ? 1 : -1);
   } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && event[chapterKey]) {
     // Like YouTube, back goes to the previous chapter's start, however far into this one.
-    const starts = [...chapters.cues ?? []].map(cue => cue.startTime);
-    const current = starts.findLastIndex(start => start <= video.currentTime + 0.5 / FPS);
-    const target = starts[forward ? current + 1 : Math.max(0, current - 1)];
+    const target = starts[forward ? current() + 1 : Math.max(0, current() - 1)];
     if (target === undefined) return;
-    video.currentTime = target;
+    seek(video, target);
   } else return;
   event.preventDefault();
 });
@@ -53,3 +53,6 @@ fetch(video.currentSrc || video.src).then(response => {
   video.playbackRate = playbackRate;
   if (!paused) void video.play();
 }, error => console.warn('video-review: download failed; seeking needs a server with Range support', error));
+
+// Video.js hides the poster at the first play, so a jump before it would show step 1's frame under another step's caption.
+video.addEventListener('seeked', () => { if (video.currentTime > 0) document.querySelector('media-poster')?.remove(); });

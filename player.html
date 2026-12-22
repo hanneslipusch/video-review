@@ -6,30 +6,37 @@
 <link rel="stylesheet" href="vendor/skin.css">
 <style>
 :root{font-family:system-ui,sans-serif;color:#20302a;background:#f7f8f6;color-scheme:light}
-*{box-sizing:border-box}body{margin:0}main{max-width:{{PAGE}}px;margin:auto;padding:40px 24px}
-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px}h1{font-size:clamp(22px,3vw,34px);font-weight:600;letter-spacing:-.02em;margin:0}
-#download{flex:none;display:grid;place-items:center;width:40px;height:40px;border:1px solid #d5dbd5;border-radius:8px;background:#fff;color:#2f5a44}#download:hover{background:#eef1ee}
-p{color:#5c6a60;font-size:14px;line-height:1.5;margin:0 0 16px}a{color:#2f5a44}
+*{box-sizing:border-box}body{margin:0}main{max-width:max(480px,(100vh - 128px)*{{ASPECT}});margin:auto;padding:24px}
+header{display:flex;align-items:center;gap:8px;margin:16px 0 0}h1{flex:1;min-width:0;overflow-wrap:anywhere;font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0}
+.icon{font:600 16px system-ui;padding:0;cursor:pointer;flex:none;display:grid;place-items:center;width:40px;height:40px;border:1px solid #d5dbd5;border-radius:8px;background:#fff;color:#2f5a44}.icon:hover{background:#eef1ee}
+#copy-link:not([data-copied])>svg>path,#copy-link[data-copied] g{display:none}
+.links{display:flex;flex-wrap:wrap;gap:8px}.links a{display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:16px;background:#e9ede9;color:#20302a;font-size:14px;font-weight:500;text-decoration:none;overflow-wrap:anywhere}.links a:hover{background:#dde4de}.links svg{flex:none;width:1.15em;height:1.15em}main>.links{margin-top:12px}
 .media-skin{--media-border-radius:12px;--media-controls-gradient:linear-gradient(to top,rgb(0 0 0/.62),rgb(0 0 0/.3) 60px,transparent 128px);background:#e9ece8}
 .media-skin .media-slider-preview{--media-slider-preview-max-width:min(288px,100cqi)}
-.media-skin video::cue{font-size:clamp(15px,2.2vw,24px);line-height:1.35;color:#fff;background:rgb(16 24 20/.82)}
+/* Captions, chapter button and chapter panel follow YouTube's watch page; captions are smaller than its 4.4% of the height, to cover less. */
+.media-skin video::cue{font-size:max(12px,1.7cqw);line-height:normal;color:#fff;background:rgb(8 8 8/.75)}
 .media-skin .media-time-slider-preview-content{padding:2px 8px;border-radius:6px;background:rgb(16 24 20/.82)}
 .media-skin:has(media-time-slider[data-pointing]) video::cue{visibility:hidden}
 .review-rate{width:auto;min-width:3.4em;padding-inline:.5em;font-weight:600;font-variant-numeric:tabular-nums}
 .review-rate::after{content:attr(data-rate) "×"}
-#shortcuts-button{font:inherit;color:inherit;padding:0;border:0;background:none;cursor:pointer}kbd{font:12px ui-monospace,monospace;padding:1px 5px;border:1px solid #d5dbd5;border-radius:4px;background:#fff}
+kbd{font:12px ui-monospace,monospace;padding:1px 5px;border:1px solid #d5dbd5;border-radius:4px;background:#fff}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0 0}dd{margin:0}
+.media-skin.video-skin .video-controls-content{flex-wrap:wrap}.media-skin.video-skin .video-time-slider-group{flex:0 0 100%;order:-1}.media-skin.video-skin .video-controls-end{flex:none;margin-left:auto}
+.media-skin.video-skin{--media-caption-controls-y:-72px;--media-controls-before-start:visible}
+#chapter{display:flex;align-items:center;flex:0 1 auto;width:auto;min-width:0;max-width:25cqw;margin-left:8px;padding-inline:12px;border-radius:28px;background:rgb(0 0 0/.3);font:500 13px system-ui}#chapter span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#chapter::after{content:"›";margin-left:6px;font-size:16px}
+#chapters{margin-top:16px;border:1px solid #d5dbd5;border-radius:12px;background:#fff;overflow:hidden;display:flex;flex-direction:column}#chapters[hidden]{display:none}
+#chapters header{margin:0;padding:10px 10px 10px 16px;border-bottom:1px solid #e9ece8}h2{flex:1;font-size:16px;font-weight:600;margin:0}#chapters header button{width:32px;height:32px;border:0;border-radius:50%;background:none;font-size:20px;cursor:pointer}
+#chapters ol{list-style:none;margin:0;padding:0;overflow-y:auto}#chapters li{padding:8px 16px;font-size:14px}#chapters li span{min-width:0;overflow-wrap:anywhere}#chapters li>a{display:flex;gap:12px;color:inherit;text-decoration:none}#chapters .links{gap:6px;margin:6px 0 0 112px}#chapters .links a{padding:3px 9px;font-size:12px}
+#chapters button:hover,#chapters li:hover{background:#f3f5f2}#chapters li[aria-current]{background:#e9ede9}#chapters [aria-current] .links a{background:#fff}
+#chapters i{flex:none;border-radius:16px;background-image:url(thumbnails.jpg)}#chapters b{display:block;font-weight:500;margin:2px 0 6px}#chapters small{padding:2px 5px;border-radius:4px;background:#e2ebe4;color:#2f5a44;font-size:12px;font-weight:600}
+@media(min-width:1000px){main:has(#chapters:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:24px;max-width:calc(max(480px,(100vh - 128px)*{{ASPECT}}) + 364px)}main>*{grid-column:1}#chapters{grid-area:1/2;margin:0;height:0;min-height:100%}}
 dialog{max-width:min(440px,calc(100vw - 32px));padding:20px 24px;border:0;border-radius:12px;color:#20302a;font-size:14px;box-shadow:0 12px 40px rgb(0 0 0/.25)}dialog::backdrop{background:rgb(16 24 20/.4)}
 dialog h2{font-size:17px;font-weight:600;margin:0}dialog form{text-align:right;margin-top:16px}dialog form button{font:inherit;padding:6px 14px;border:1px solid #d5dbd5;border-radius:6px;background:#fff;cursor:pointer}
-@media(pointer:coarse){#shortcuts-button{display:none}}
 @media(max-width:600px){main{padding:20px 0}main>:not(video-player){margin-inline:14px}.media-skin{--media-border-radius:0}}
 </style>
 <script type="module" src="vendor/player.js"></script>
 </head>
 <body><main>
-<header><h1>{{TITLE}}</h1>
-<!-- Lucide's download icon: https://lucide.dev/icons/download -->
-<a id="download" href="video.mp4" download aria-label="Download video" title="Download video"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></a></header>
 <video-player poster="poster.jpg">
 <media-container class="media-skin media-container video-skin" data-theme="neutral" data-preset="video" style="aspect-ratio:{{ASPECT}}">
 <video src="video.mp4" playsinline preload="auto">
@@ -46,9 +53,10 @@ dialog h2{font-size:17px;font-weight:600;margin:0}dialog form{text-align:right;m
 <media-controls-group class="video-controls-start">
 <media-play-button class="media-button media-play-button" id="play"><media-icon family="neutral" name="restart" class="media-button-icon media-play-button-restart-icon"></media-icon><media-icon family="neutral" name="play" class="media-button-icon media-play-button-play-icon"></media-icon><media-icon family="neutral" name="pause" class="media-button-icon media-play-button-pause-icon"></media-icon></media-play-button>
 <media-tooltip trigger="play" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip"><media-tooltip-label></media-tooltip-label><media-tooltip-shortcut class="media-tooltip-shortcut"></media-tooltip-shortcut></media-tooltip>
+<media-time-group class="media-time-group"><media-time class="media-time-toggle" type="current" toggle></media-time><media-time-separator class="media-time-separator"></media-time-separator><media-time class="media-time-duration-value" type="duration"></media-time></media-time-group>
+<button type="button" class="media-button" id="chapter" aria-controls="chapters" aria-expanded="false"><span>{{CHAPTER}}</span></button>
 </media-controls-group>
 <media-controls-group class="video-time-slider-group">
-<media-time-group class="media-time-group"><media-time class="media-time-toggle" type="current" toggle></media-time><media-time-separator class="media-time-separator"></media-time-separator><media-time class="media-time-duration-value" type="duration"></media-time></media-time-group>
 <media-time-slider class="media-slider media-time-slider">
 <media-time-slider-chapters class="media-time-slider-chapters"><template><div class="media-time-slider-chapter"><media-slider-track class="media-slider-track media-time-slider-chapter-track"><media-slider-buffer class="media-slider-buffer media-time-slider-chapter-layer"></media-slider-buffer><media-slider-fill class="media-slider-fill media-time-slider-chapter-layer"></media-slider-fill></media-slider-track></div></template></media-time-slider-chapters>
 <media-slider-thumb class="media-slider-thumb media-time-slider-thumb"></media-slider-thumb>
@@ -89,7 +97,12 @@ dialog h2{font-size:17px;font-weight:600;margin:0}dialog form{text-align:right;m
 </div>
 </media-container>
 </video-player>
-<p><button type="button" id="shortcuts-button">Keyboard shortcuts <kbd>?</kbd></button></p>
+<header><h1>{{TITLE}}</h1>
+<!-- Icons on this page: Lucide, see vendor/lucide-LICENSE.txt, and Simple Icons, https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md. -->
+<button type="button" class="icon" id="copy-link" aria-label="Copy link to this moment" title="Copy link to this moment"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></g><path d="M20 6 9 17l-5-5"/></svg></button>
+<a class="icon" href="video.mp4" download aria-label="Download video" title="Download video"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></a></header>
+{{LINKS}}
+<aside id="chapters" aria-label="Chapters" hidden><header><h2>Chapters</h2><button type="button" aria-label="Close chapters">×</button></header><ol>{{CHAPTERS}}</ol></aside>
 <dialog closedby="any" aria-labelledby="shortcuts-title"><h2 id="shortcuts-title">Keyboard shortcuts</h2><dl>
 <dt><kbd>Space</kbd> <kbd>K</kbd></dt><dd>Play or pause</dd>
 <dt><kbd>J</kbd> <kbd>L</kbd></dt><dd>Back or forward 10 s</dd>

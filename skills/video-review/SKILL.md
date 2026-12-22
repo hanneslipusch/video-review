@@ -9,7 +9,7 @@ A reviewer watches this one video instead of running your work. Done when every 
 
 ## Show the change
 
-Show each change the way that makes it obvious. When it has a before, show before and after side by side, before on the left, both recorded with the same steps from the same start, each at a 960 px wide viewport, half the 1920 px frame, so its text stays full size. Otherwise use the recording, a zoom on the detail, the highlighted diff, or a page of the exported file. A step's `source` takes any video or image, so compose with ffmpeg, or with HyperFrames for HTML. Show only real output, and name the take when there are several. `video-review build --help` gives the input format.
+Show each change the way that makes it obvious. When it has a before, show before and after side by side, before on the left, both recorded with the same steps from the same start, each at a 960 px wide viewport, half the 1920 px frame, so its text stays full size. Otherwise use the recording, a zoom on the detail, the highlighted diff, or a page of the exported file. A step's `source` takes any video or image, so compose with ffmpeg, or with HyperFrames for HTML. Show only real output, and name the take when there are several. `video-review --help` gives the input format.
 
 ## Fit each line to its footage
 
@@ -31,6 +31,8 @@ Name things as people say them, and end on the result. When one speech provider 
 
 ## Share
 
-Share a video only while it shows the current code: note the commit you record on, and record again if the code has changed since.
+Share a video only while it shows the current code: link the code at the commit you record on, and record again if the code has changed since.
+
+Give the review `links` to what a reviewer opens next: the pull request, the issue, a live preview of the screen shown. Label each in words a person would use, such as "Code" for a commit, whose hash means nothing to a reader, and give it the icon of its site or kind. Give a step a link to the code behind it when the reviewer would ask how it works. Link only what everyone who gets the review may see. To point at one moment in a comment, end the review's link in `#t=` and that step's `at` from `timeline.json`.
 
 Share the link to the hosted review page. Where video can't play, as in a pull request, put the link first and add `preview.gif` linking to it only under 5 MiB; GitHub's [image proxy](https://github.com/atmos/camo#configuration) breaks larger images.
