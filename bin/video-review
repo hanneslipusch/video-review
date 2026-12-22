@@ -28225,7 +28225,7 @@ Seconds refer to the source media clock. Each interval plays at original speed, 
 for its whole length, and must last as long as its line needs: the build names each step that is too short.
 An image step shows for as long as its line needs.
 
---out <directory>  Required. build replaces a review built there before and refuses any other folder with files in it;
+--out <directory>  Required. build deletes and replaces a folder that holds a timeline.json, and refuses any other with files in it;
                    frames writes into any folder and replaces the frame images and sheets already in it.
 --captions-only    Build without speech, when the user asks for a silent review.
 
