@@ -813,10 +813,9 @@ function renderPlayer(template, title, width, height) {
   const divisor = (a, b) => b ? divisor(b, a % b) : a;
   const values = {
     TITLE: Bun.escapeHTML(title),
-    ASPECT: `${width / divisor(width, height)}/${height / divisor(width, height)}`,
-    PAGE: String(Math.round(48 + 1072 * 9 / 16 * width / height))
+    ASPECT: `${width / divisor(width, height)}/${height / divisor(width, height)}`
   };
-  return template.replace(/\{\{(TITLE|ASPECT|PAGE)\}\}/g, (_, key) => values[key]);
+  return template.replace(/\{\{(TITLE|ASPECT)\}\}/g, (_, key) => values[key]);
 }
 
 // ffmpeg.ts
@@ -900,17 +899,15 @@ var template = `<!doctype html>
 <link rel="stylesheet" href="vendor/skin.css">
 <style>
 :root{font-family:system-ui,sans-serif;color:#20302a;background:#f7f8f6;color-scheme:light}
-*{box-sizing:border-box}body{margin:0}main{max-width:max({{PAGE}}px,calc((100vh - 230px)*{{ASPECT}}));margin:auto;padding:28px 24px}
-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px}h1{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0}
-header{gap:8px}h1{flex:1}
+*{box-sizing:border-box}body{margin:0}main{max-width:max(480px,(100vh - 230px)*{{ASPECT}});margin:auto;padding:28px 24px}
+header{display:flex;align-items:center;gap:8px;margin:0 0 16px}h1{flex:1;font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0}
 .icon{font:600 16px system-ui;padding:0;cursor:pointer;flex:none;display:grid;place-items:center;width:40px;height:40px;border:1px solid #d5dbd5;border-radius:8px;background:#fff;color:#2f5a44}.icon:hover{background:#eef1ee}
-p{color:#5c6a60;font-size:14px;line-height:1.5;margin:0 0 16px}a{color:#2f5a44}
 .media-skin{--media-border-radius:12px;--media-controls-gradient:linear-gradient(to top,rgb(0 0 0/.62),rgb(0 0 0/.3) 60px,transparent 128px);background:#e9ece8}
 .media-skin .media-slider-preview{--media-slider-preview-max-width:min(288px,100cqi)}
 .media-skin video::cue{font-size:clamp(15px,2.2vw,24px);line-height:1.35;color:#fff;background:rgb(16 24 20/.82)}
 .media-skin .media-time-slider-preview-content{padding:2px 8px;border-radius:6px;background:rgb(16 24 20/.82)}
 .media-skin:has(media-time-slider[data-pointing]) video::cue,.media-skin:not(:has(media-fullscreen-button[data-fullscreen])) video::cue{visibility:hidden}
-#caption{min-height:2lh;margin:14px auto;max-width:60ch;color:#20302a;font-size:clamp(16px,1.6vw,20px);line-height:1.4;text-align:center;text-wrap:balance}
+#caption{min-height:2lh;margin:14px auto 0;padding-inline:14px;max-width:80ch;overflow-wrap:anywhere;color:#20302a;font-size:clamp(16px,1.6vw,20px);line-height:1.4;text-align:center;text-wrap:balance}
 .review-rate{width:auto;min-width:3.4em;padding-inline:.5em;font-weight:600;font-variant-numeric:tabular-nums}
 .review-rate::after{content:attr(data-rate) "\xD7"}
 kbd{font:12px ui-monospace,monospace;padding:1px 5px;border:1px solid #d5dbd5;border-radius:4px;background:#fff}
@@ -924,8 +921,8 @@ dialog h2{font-size:17px;font-weight:600;margin:0}dialog form{text-align:right;m
 </head>
 <body><main>
 <header><h1>{{TITLE}}</h1>
-<!-- Lucide's download icon: https://lucide.dev/icons/download -->
 <button type="button" class="icon" id="shortcuts-button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">?</button>
+<!-- Lucide's download icon: https://lucide.dev/icons/download -->
 <a class="icon" id="download" href="video.mp4" download aria-label="Download video" title="Download video"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></a></header>
 <video-player poster="poster.jpg">
 <media-container class="media-skin media-container video-skin" data-theme="neutral" data-preset="video" style="aspect-ratio:{{ASPECT}}">
@@ -28201,16 +28198,18 @@ async function drawNotes(steps, output) {
 }
 
 // cli.ts
+var usage = `  video-review frames <video> --out <directory>                              find each step's times
+  video-review lines <steps.json> [--captions-only]                          time the lines before you record
+  video-review build <video> <steps.json> --out <directory> [--captions-only]  build the review`;
 var help = `video-review: turn recordings into a captioned, spoken review page
 
-  video-review frames <video> --out <directory>                              find each step's times
-  video-review lines <steps.json> [--captions-only]                          time the lines before you record
-  video-review build <video> <steps.json> --out <directory> [--captions-only]  build the review
+${usage}
 
 frames writes one image every ${FRAME_STEP} s of the recording, named by its second (0003.5.jpg),
 and sheet-1.jpg, sheet-2.jpg\u2026 with 12 labelled frames each, to find the steps at a glance.
 Sheets are too small for text: open the full frame at each step's end before writing its caption.
 lines prints the seconds each step's line needs, so a recording made for the review can wait that long on each step.
+It reads only each step's text, so run it before the times exist.
 The recorder, verification, hosting and sharing belong to your workflow.
 
 steps.json: {"title":"Saved settings","steps":[{"start":0,"end":3,"chapter":"Saved value","text":"The saved value appeared."}]}
@@ -28226,7 +28225,8 @@ Seconds refer to the source media clock. Each interval plays at original speed, 
 for its whole length, and must last as long as its line needs: the build names each step that is too short.
 An image step shows for as long as its line needs.
 
---out <directory>  Required; replaces a review built here before, refuses any other folder.
+--out <directory>  Required. build replaces a review built there before and refuses any other folder with files in it;
+                   frames writes into any folder and replaces the frame images and sheets already in it.
 --captions-only    Build without speech, when the user asks for a silent review.
 
 The build speaks each line into video.mp4 with one provider, in this order of the ones set: ELEVENLABS_API_KEY
@@ -28235,10 +28235,10 @@ lines goes first. If one fails, the next speaks every line. Without any, the rev
 Speech is cached in $XDG_CACHE_HOME/video-review/speech (default ~/.cache), so a rebuild requests only changed lines.
 Outputs: index.html, video.mp4, preview.gif (captioned, at 2.5\xD7, for pages that cannot play video), poster.jpg,
 captions.vtt, chapters.vtt, thumbnails.vtt, thumbnails.jpg, timeline.json, and frames/*.jpg: per step, its first,
-middle and last frame with the caption as shown.
+middle and last frame with the caption burned in.
 Source audio is removed. Inputs are never changed.
-Success prints one JSON object listing the frames. Read each; if one does not show what its caption says, fix steps.json and build again.
-Exit 0: built, 1: runtime failure, 2: usage.`;
+build prints one JSON object listing the frames. Read each; if one does not show what its caption says, fix steps.json and build again.
+Exit 0: done, 1: runtime failure, 2: usage.`;
 function voiceProviders(captionsOnly) {
   if (captionsOnly)
     return [];
@@ -28268,7 +28268,10 @@ try {
   } else if (command === "frames" && video && !input && values.out && !values["captions-only"]) {
     await frames(video, values.out);
   } else {
-    console.error("Usage: video-review frames|lines|build. See video-review --help.");
+    console.error(`Usage:
+${usage}
+
+video-review --help explains steps.json and the outputs.`);
     process.exitCode = 2;
   }
 } catch (error) {

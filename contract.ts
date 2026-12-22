@@ -123,12 +123,10 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 code{font:20px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}pre{padding:10px 12px;border-radius:10px;background:#f3f5f2;white-space:pre-wrap}
 </style><article><h2>${Bun.escapeHTML(chapter)}</h2>${Bun.markdown.html(markdown, { noHtmlBlocks: true, noHtmlSpans: true, autolinks: true })}</article>`;
 
-// The page keeps today's player height for a wider frame: 1120 px wide, less its padding, at 16:9.
 export function renderPlayer(template: string, title: string, width: number, height: number) {
   const divisor = (a: number, b: number): number => b ? divisor(b, a % b) : a;
   const values: Record<string, string> = {
     TITLE: Bun.escapeHTML(title), ASPECT: `${width / divisor(width, height)}/${height / divisor(width, height)}`,
-    PAGE: String(Math.round(48 + 1072 * 9 / 16 * width / height)),
   };
-  return template.replace(/\{\{(TITLE|ASPECT|PAGE)\}\}/g, (_, key: string) => values[key]!);
+  return template.replace(/\{\{(TITLE|ASPECT)\}\}/g, (_, key: string) => values[key]!);
 }

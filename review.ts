@@ -12,7 +12,8 @@ const PREVIEW_RATE = 2.5;
 // A 16:9 frame fills common screens in fullscreen; every source fits inside it.
 export const WIDTH = 1920, HEIGHT = 1080;
 // A review with notes widens its frame by a panel on the right, so the footage keeps its size.
-export const NOTE_WIDTH = 640, NOTE_BACKGROUND = '#f7f8f6';
+export const NOTE_WIDTH = 640;
+const NOTE_BACKGROUND = '#f7f8f6';
 
 // Every video and image a review shows, by path, with the steps that show it.
 type Media = Map<string, { image: boolean; seconds: number; sha256: string; steps: number[] }>;
@@ -85,7 +86,7 @@ export async function build(video: string, input: string, destination: string, v
     // libass ignores VTT cue settings and measures margins against a 384-unit-wide script: https://ffmpeg.org/ffmpeg-filters.html#subtitles-1
     const captioned = width > WIDTH ? `subtitles=captions.vtt:force_style='MarginR=${Math.round(384 * NOTE_WIDTH / width)}'` : 'subtitles=captions.vtt';
     await run(['ffmpeg', '-v', 'error', '-i', 'video.mp4', '-vf', `${captioned},setpts=PTS/${PREVIEW_RATE},fps=10,scale=-2:'min(540,ih)':flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`, 'preview.gif'], output);
-    // Three frames per step, as a viewer sees them: the start, the middle and the last.
+    // Three frames per step, with the caption burned in: the start, the middle and the last.
     // The start is 0.1 s in, since libass times captions to 1/100 s and can show the previous one first.
     // ffmpeg rejects an expression of more than 100 terms (stack_index in libavutil/eval.c), so 33 steps per run.
     for (let first = 0; first < timeline.length; first += 33) {

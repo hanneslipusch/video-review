@@ -7,16 +7,18 @@ import { frames, FRAME_STEP } from './frames';
 import { build, HEIGHT, NOTE_WIDTH, WIDTH } from './review';
 import { providers, redact, speakAll, type Provider } from './voiceover';
 
+const usage = `  video-review frames <video> --out <directory>                              find each step's times
+  video-review lines <steps.json> [--captions-only]                          time the lines before you record
+  video-review build <video> <steps.json> --out <directory> [--captions-only]  build the review`;
 const help = `video-review: turn recordings into a captioned, spoken review page
 
-  video-review frames <video> --out <directory>                              find each step's times
-  video-review lines <steps.json> [--captions-only]                          time the lines before you record
-  video-review build <video> <steps.json> --out <directory> [--captions-only]  build the review
+${usage}
 
 frames writes one image every ${FRAME_STEP} s of the recording, named by its second (0003.5.jpg),
 and sheet-1.jpg, sheet-2.jpg… with 12 labelled frames each, to find the steps at a glance.
 Sheets are too small for text: open the full frame at each step's end before writing its caption.
 lines prints the seconds each step's line needs, so a recording made for the review can wait that long on each step.
+It reads only each step's text, so run it before the times exist.
 The recorder, verification, hosting and sharing belong to your workflow.
 
 steps.json: {"title":"Saved settings","steps":[{"start":0,"end":3,"chapter":"Saved value","text":"The saved value appeared."}]}
@@ -32,7 +34,8 @@ Seconds refer to the source media clock. Each interval plays at original speed, 
 for its whole length, and must last as long as its line needs: the build names each step that is too short.
 An image step shows for as long as its line needs.
 
---out <directory>  Required; replaces a review built here before, refuses any other folder.
+--out <directory>  Required. build replaces a review built there before and refuses any other folder with files in it;
+                   frames writes into any folder and replaces the frame images and sheets already in it.
 --captions-only    Build without speech, when the user asks for a silent review.
 
 The build speaks each line into video.mp4 with one provider, in this order of the ones set: ELEVENLABS_API_KEY
@@ -41,10 +44,10 @@ lines goes first. If one fails, the next speaks every line. Without any, the rev
 Speech is cached in $XDG_CACHE_HOME/video-review/speech (default ~/.cache), so a rebuild requests only changed lines.
 Outputs: index.html, video.mp4, preview.gif (captioned, at 2.5×, for pages that cannot play video), poster.jpg,
 captions.vtt, chapters.vtt, thumbnails.vtt, thumbnails.jpg, timeline.json, and frames/*.jpg: per step, its first,
-middle and last frame with the caption as shown.
+middle and last frame with the caption burned in.
 Source audio is removed. Inputs are never changed.
-Success prints one JSON object listing the frames. Read each; if one does not show what its caption says, fix steps.json and build again.
-Exit 0: built, 1: runtime failure, 2: usage.`;
+build prints one JSON object listing the frames. Read each; if one does not show what its caption says, fix steps.json and build again.
+Exit 0: done, 1: runtime failure, 2: usage.`;
 
 // build and lines decide alike, so lines times each step as the build will play it.
 function voiceProviders(captionsOnly: boolean | undefined): Provider[] {
@@ -75,7 +78,7 @@ try {
   } else if (command === 'frames' && video && !input && values.out && !values['captions-only']) {
     await frames(video, values.out);
   } else {
-    console.error('Usage: video-review frames|lines|build. See video-review --help.');
+    console.error(`Usage:\n${usage}\n\nvideo-review --help explains steps.json and the outputs.`);
     process.exitCode = 2;
   }
 } catch (error) {
