@@ -49,8 +49,8 @@ with ELEVENLABS_VOICE_ID, GEMINI_API_KEY, AZURE_API_KEY with AZURE_RESOURCE_NAME
 lines goes first. If one fails, the next speaks every line. Without any, the review is captions-only.
 Speech is cached in $XDG_CACHE_HOME/video-review/speech (default ~/.cache), so a rebuild requests only changed lines.
 Outputs: index.html, video.mp4, preview.gif (captioned, at 2.5×, for pages that cannot play video), poster.jpg,
-captions.vtt, chapters.vtt, thumbnails.vtt, thumbnails.jpg, timeline.json, and frames/*.jpg: per step, its first,
-middle and last frame with the caption burned in.
+captions.vtt, chapters.vtt, thumbnails.vtt, thumbnails.jpg, timeline.json, and frames/*.jpg: per step, the frame
+0.1 s in, its middle and its last, with the caption burned in.
 index.html#t=42 opens the review at second 42; timeline.json gives each step's second as at.
 Source audio is removed. Inputs are never changed.
 build prints one JSON object listing the frames. Read each; if one does not show what its caption says, fix steps.json and build again.

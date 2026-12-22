@@ -120,7 +120,26 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
         await page.evaluate(`document.querySelectorAll('#chapters li>a')[${i}].click()`);
         expect(await page.evaluate(shown)).toBe(step);
       }
+      // Against the frame the browser really shows, from frame edges, where currentTime can name the one beside it, and from the video's end.
+      const last = Math.round(timeline.steps.at(-1).until * 30) - 1;
+      const wrong = await page.evaluate(`(async () => {
+        const video = document.querySelector('video'), wrong = [];
+        const after = async act => { const seeked = new Promise(done => video.addEventListener('seeked', done, { once: true })); act(); await seeked;
+          for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+          const frame = new VideoFrame(video), shown = Math.round(frame.timestamp * 30 / 1e6); frame.close(); return shown; };
+        const press = code => after(() => document.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true })));
+        let copied; navigator.clipboard.writeText = async link => { copied = new URL(link).hash; };
+        for (const at of [...Array(60).keys(), ${last - 1}, ${last}, ${last + 1}]) {
+          const go = () => after(() => { video.currentTime = at / 30; });
+          const frame = await go(); document.querySelector('#copy-link').click();
+          const back = await press('Comma'); await go(); const on = await press('Period');
+          const link = await after(() => { location.hash = ''; location.hash = copied; });
+          if ([back, on, link].join() !== [Math.max(0, frame - 1), Math.min(frame + 1, ${last}), frame].join()) wrong.push([at, frame, back, on, link]);
+        }
+        return wrong; })()`);
+      expect(wrong).toEqual([]);
     } finally { await server.stop(true); }
+    expect(await readFile(join(out, 'vendor', 'lucide-LICENSE.txt'), 'utf8')).toContain('Cole Bemis');
     await writeFile(join(out, 'steps.json'), JSON.stringify({ title: 'Inside', steps: [step] }));
     await writeFile(join(out, 'note.md'), 'Kept.');
     await writeFile(join(dir, 'noted.json'), JSON.stringify({ title: 'Noted', steps: [{ ...step, notes: 'review/note.md' }] }));

@@ -16,6 +16,8 @@ const assets: Record<string, string> = {
 };
 const bundled = new Set(Object.keys(player.metafile!.inputs).flatMap(path => path.match(/node_modules\/((?:@[^/]+\/)?[^/]+)\//)?.[1] ?? []));
 for (const name of [...bundled].sort()) assets[`${name.replace('@', '').replace('/', '-')}-LICENSE.txt`] = (await readFile(`node_modules/${name}/LICENSE`)).toString('base64');
+// Iconify's package leaves out the license: https://github.com/lucide-icons/lucide/blob/main/LICENSE
+assets['lucide-LICENSE.txt'] = (await readFile('lucide-LICENSE.txt')).toString('base64');
 const drawings: Record<string, Record<string, { body: string } | undefined>> = { lucide: lucide.icons, 'simple-icons': simpleIcons.icons };
 const icons = Object.fromEntries(Object.entries(ICONS).map(([name, [set, icon]]) => {
   const drawing = drawings[set]![icon];

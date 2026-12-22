@@ -2,8 +2,8 @@
 import './player-element';
 import '@videojs/html/video/neutral-ui';
 import { chapterPanel } from './chapters';
-import { moments, seek } from './moments';
-import { FPS, PLAYBACK_RATE, PLAYBACK_RATES } from './playback';
+import { moments, seek, stepFrame } from './moments';
+import { PLAYBACK_RATE, PLAYBACK_RATES } from './playback';
 
 const video = document.querySelector('video')!;
 // Loading a clip resets playbackRate to defaultPlaybackRate, so set both.
@@ -31,7 +31,7 @@ document.addEventListener('keydown', event => {
   } else if (step && event.shiftKey) {
     video.playbackRate = Math.min(PLAYBACK_RATES.at(-1)!, Math.max(0.25, video.playbackRate + (forward ? 0.25 : -0.25)));
   } else if (step && video.paused) {
-    seek(video, video.currentTime + (forward ? 1 : -1) / FPS);
+    stepFrame(video, forward ? 1 : -1);
   } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && event[chapterKey]) {
     // Like YouTube, back goes to the previous chapter's start, however far into this one.
     const target = starts[forward ? current() + 1 : Math.max(0, current() - 1)];
