@@ -126,6 +126,7 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
       const wrong = await page.evaluate(`(async () => {
         const video = document.querySelector('video'), wrong = [];
         const after = async act => { const seeked = new Promise(done => video.addEventListener('seeked', done, { once: true })); act(); await seeked;
+          // As a seek ends, Chromium can hand over the previous frame for an instant.
           for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
           const frame = new VideoFrame(video), shown = Math.round(frame.timestamp * 30 / 1e6); frame.close(); return shown; };
         const press = code => after(() => document.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true })));
@@ -139,7 +140,7 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
         }
         return wrong; })()`);
       expect(wrong).toEqual([]);
-      // Before the browser reports the new frame: straight after a seek, between fast keys, and before anything has loaded.
+      // Straight after a seek, between fast keys, and before anything has loaded.
       expect(await page.evaluate(`(async () => {
         const video = document.querySelector('video'), frame = () => Math.floor(video.currentTime * 30), copy = () => { document.querySelector('#copy-link').click(); return Math.floor(copied * 30); };
         let copied; navigator.clipboard.writeText = async link => { copied = Number(new URL(link).hash.slice(3)); };

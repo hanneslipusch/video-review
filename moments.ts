@@ -4,23 +4,19 @@ import { FPS } from './playback';
 const middle = (frame: number) => (frame + 0.5) / FPS;
 export const seek = (video: HTMLVideoElement, seconds: number) => { video.currentTime = middle(Math.floor(seconds * FPS + 1e-6)); };
 
-// currentTime is rounded, so on a frame's edge it can name the frame beside the one on screen. The browser reports the
-// real one, but only once drawn, so a report the position has already left is out of date.
-// https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/requestVideoFrameCallback
-let reported = 0;
-function follow(video: HTMLVideoElement) {
-  video.requestVideoFrameCallback((_, { mediaTime }) => { reported = Math.round(mediaTime * FPS); follow(video); });
-}
+// currentTime is rounded, so on a frame's edge it can name the frame beside the one on screen; the frame itself knows.
+// During a seek the target counts. Firefox for Android has no VideoFrame: https://developer.mozilla.org/en-US/docs/Web/API/VideoFrame
 function currentFrame(video: HTMLVideoElement) {
-  const at = video.currentTime * FPS;
-  return at > reported - 0.01 && at < reported + 1.01 ? reported : Math.floor(at);
+  if (video.seeking || video.readyState < video.HAVE_CURRENT_DATA || !('VideoFrame' in window)) return Math.floor(video.currentTime * FPS);
+  const frame = new VideoFrame(video), shown = Math.round(frame.timestamp / 1e6 * FPS);
+  frame.close();
+  return shown;
 }
 export const stepFrame = (video: HTMLVideoElement, by: 1 | -1) => { video.currentTime = middle(Math.max(0, currentFrame(video) + by)); };
 
 // A link ending in #t=42 opens the review at second 42. Of the Media Fragments times, only plain seconds:
 // https://www.w3.org/TR/media-frags/#naming-time
 export function moments(video: HTMLVideoElement) {
-  follow(video);
   const open = (hash: string) => {
     const seconds = /^#t=(\d+(?:\.\d+)?)$/.exec(hash)?.[1];
     if (seconds !== undefined) seek(video, Number(seconds));
