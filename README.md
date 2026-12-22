@@ -2,9 +2,9 @@
 
 Turn an agent's screen recording into a narrated review video that someone can check in under a minute.
 
-![A review page plays LibreChat issue #16636 at 1.5×: before and after the fix side by side, the result up close, and what wasn't checked. Hovering the progress bar previews a step.](docs/demo.gif)
+![A review page plays a todo app moving an invoice to Friday, with captions on the video. Clicking the step name opens every step beside it, each with links to its code and design. The pull request, issue, design and live preview are linked under the title.](docs/demo.gif)
 
-This review shows a LibreChat bug before and after the fix. One command built it from two 6-second recordings and a `steps.json`.
+This review shows a task moved by asking for it, then undone. One command built it from a recording and a `steps.json`.
 
 ## Install
 

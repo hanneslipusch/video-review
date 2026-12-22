@@ -56,3 +56,10 @@ test('a step shows only its own footage, and the build names every step too shor
   expect(() => pace([{ ...step, end: 0.2 }], [0])).toThrow('its footage is 0.2 s. Widen its interval, or merge it with the next step.');
   expect(parseLines({ steps: [{ text: ' Saved. ' }] })).toEqual(['Saved.']);
 });
+
+test('a misspelled field is named instead of ignored', () => {
+  const step = { start: 0, end: 1, chapter: 'Saved', text: 'Saved.' }, link = { label: 'Issue 7', url: 'https://example.com/issues/7' };
+  expect(() => parseReview({ title: 'Review', link: [link], steps: [step] }, 1)).toThrow('unknown field "link". Use title, links, steps.');
+  expect(() => parseReview({ title: 'Review', steps: [{ ...step, note: 'a.txt' }] }, 1)).toThrow('Step 1: unknown field "note".');
+  expect(() => parseReview({ title: 'Review', steps: [{ ...step, links: [{ ...link, icn: 'github' }] }] }, 1)).toThrow('Step 1: link 1: unknown field "icn".');
+});
