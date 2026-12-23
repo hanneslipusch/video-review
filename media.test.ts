@@ -121,6 +121,10 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
         await page.evaluate(`document.querySelectorAll('#chapters li>a')[${i}].click()`);
         expect(await page.evaluate(shown)).toBe(step);
       }
+      expect(await page.evaluate(`(async () => {
+        const video = document.querySelector('video'), button = document.querySelector('#rate'), rates = [];
+        for (let i = 0; i < 6; i++) { button.click(); await new Promise(done => setTimeout(done, 100)); rates.push([video.playbackRate, Number(button.dataset.rate)]); }
+        return rates; })()`)).toEqual([2, 2.5, 3, 4, 1, 1.5].map(rate => [rate, rate]));
       // Against the frame the browser really shows, from frame edges, where currentTime can name the one beside it, and from the video's end.
       const last = Math.round(timeline.steps.at(-1).until * 30) - 1;
       const wrong = await page.evaluate(`(async () => {
