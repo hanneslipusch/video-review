@@ -8,6 +8,7 @@ import { PLAYBACK_RATE, PLAYBACK_RATES } from './playback';
 const video = document.querySelector('video')!;
 // Loading a clip resets playbackRate to defaultPlaybackRate, so set both.
 video.defaultPlaybackRate = video.playbackRate = PLAYBACK_RATE;
+document.querySelector('media-playback-rate-button')!.setAttribute('rates', PLAYBACK_RATES.join(' '));
 const { starts, current } = chapterPanel(video);
 moments(video);
 const shortcuts = document.querySelector('dialog')!;
