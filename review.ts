@@ -25,16 +25,16 @@ async function sha256(path: string): Promise<string> {
   return hasher.digest('hex');
 }
 
-export async function build(video: string, input: string, destination: string, voices: Provider[]) {
+export async function build(video: string | undefined, input: string, destination: string, voices: Provider[]) {
   requireFFmpeg();
-  const source = await realpath(video);
+  const source = video && await realpath(video);
   const target = resolve(destination);
-  const main = await probe(source, true);
-  const review = parseReview(JSON.parse(await readFile(input, 'utf8')), main.seconds);
+  const duration = source ? (await probe(source, true)).seconds : undefined;
+  const review = parseReview(JSON.parse(await readFile(input, 'utf8')), duration);
   // Each source is one ffmpeg input, split once per step that shows it.
   const media: Media = new Map();
   for (const [index, step] of review.steps.entries()) {
-    const path = step.source === undefined ? source : await realpath(resolve(dirname(resolve(input)), step.source));
+    const path = step.source === undefined ? source! : await realpath(resolve(dirname(resolve(input)), step.source));
     let entry = media.get(path);
     if (!entry) {
       const image = isImage(path);
@@ -43,14 +43,14 @@ export async function build(video: string, input: string, destination: string, v
         const stream = data.streams?.[0];
         if (!stream?.width || !['png', 'mjpeg'].includes(stream.codec_name)) throw new Error(`Invalid PNG/JPG image: ${basename(path)}`);
       }
-      entry = { image, seconds: image ? Infinity : (path === source ? main : await probe(path, true)).seconds, sha256: await sha256(path), steps: [] };
+      entry = { image, seconds: image ? Infinity : path === source ? duration! : (await probe(path, true)).seconds, sha256: await sha256(path), steps: [] };
       media.set(path, entry);
     }
     if (step.end > entry.seconds)
       throw new Error(`Step ${index + 1}: end exceeds ${basename(path)} duration.`);
     entry.steps.push(index);
   }
-  const inputs = [await realpath(input), source, ...media.keys()];
+  const inputs = [await realpath(input), ...(source ? [source] : []), ...media.keys()];
   // From here on a step's notes hold the Markdown itself, which the panel draws and timeline.json carries.
   for (const [index, step] of review.steps.entries()) {
     if (step.notes === undefined) continue;

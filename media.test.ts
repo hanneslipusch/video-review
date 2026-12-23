@@ -3,6 +3,7 @@ import { mkdtemp, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { parseReview } from './contract';
 
 const { GEMINI_API_KEY: _g, AZURE_API_KEY: _a, ELEVENLABS_API_KEY: _e, ...withoutKey } = process.env;
 const run = (command: string[], env = withoutKey) => {
@@ -63,6 +64,19 @@ test('color metadata changes preserve every interval', async () => {
     await writeFile(join(dir, 'frames', '10000.0.jpg'), '');
     run(['bun', 'bin/video-review', 'frames', join(dir, 'short.mp4'), '--out', join(dir, 'frames')]);
     expect((await readdir(join(dir, 'frames'))).sort()).toEqual(['0000.0.jpg', '0000.5.jpg', 'sheet-1.jpg']);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test('a review made only of images builds without a video', async () => {
+  const dir = await mkdtemp(join(process.cwd(), 'images-test-'));
+  try {
+    const card = join(dir, 'card.png'), input = join(dir, 'steps.json'), out = join(dir, 'review');
+    run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=green:s=128x80', '-frames:v', '1', '-update', '1', card]);
+    const step = { source: 'card.png', chapter: 'Card', text: 'Shown.' };
+    await writeFile(input, JSON.stringify({ title: 'Cards', steps: [step, step] }));
+    run(['bun', 'bin/video-review', 'build', input, '--out', out, '--captions-only'], withoutKey);
+    expect(JSON.parse(await readFile(join(out, 'timeline.json'), 'utf8')).steps.length).toBe(2);
+    expect(() => parseReview({ title: 'Cards', steps: [step, { start: 0, end: 1, chapter: 'Clip', text: 'Shown.' }] })).toThrow('Step 2 needs a source, or name a <video>.');
   } finally { await rm(dir, { recursive: true, force: true }); }
 }, 30_000);
 

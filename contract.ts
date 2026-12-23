@@ -13,7 +13,7 @@ export const isImage = (path: string) => /\.(png|jpe?g)$/i.test(path);
 type Review = { title: string; links?: Link[]; steps: Step[] };
 export type Chapter = Step & { at: number; until: number; speechSeconds: number };
 
-export function parseReview(value: unknown, duration: number): Review {
+export function parseReview(value: unknown, duration?: number): Review {
   onlyFields(value, ['title', 'links', 'steps']);
   if (!value || typeof value !== 'object' || !('title' in value) || !('steps' in value))
     throw new Error('Expected {title, links?, steps: [{start, end, chapter, text, source?, notes?, links?}]}. See video-review --help.');
@@ -28,6 +28,8 @@ export function parseReview(value: unknown, duration: number): Review {
       throw new Error(`Step ${index + 1} needs chapter and text.`);
     const { chapter, text } = step;
     const source = localPath(step, 'source', index), notes = localPath(step, 'notes', index), links = parseLinks(step, `Step ${index + 1}: `);
+    if (source === undefined && duration === undefined)
+      throw new Error(`Step ${index + 1} needs a source, or name a <video>.`);
     const image = source !== undefined && isImage(source);
     if (image && ('start' in step || 'end' in step))
       throw new Error(`Step ${index + 1}: an image step takes no start or end; it shows for as long as its line needs.`);
@@ -36,9 +38,9 @@ export function parseReview(value: unknown, duration: number): Review {
     const start = image ? 0 : 'start' in step ? step.start : undefined;
     const end = image ? 1 : 'end' in step ? step.end : undefined;
     if (typeof start !== 'number' || typeof end !== 'number' || !Number.isFinite(start) || !Number.isFinite(end)
-      || start < (source === undefined ? previousEnd : 0) || end <= start || end >= 86400 || (source === undefined && end > duration))
+      || start < (source === undefined ? previousEnd : 0) || end <= start || end >= 86400 || (source === undefined && end > duration!))
       throw new Error(source === undefined
-        ? `Step ${index + 1}: intervals must be ordered, nonoverlapping, and inside 0–${duration.toFixed(3)} seconds.`
+        ? `Step ${index + 1}: intervals must be ordered, nonoverlapping, and inside 0–${duration!.toFixed(3)} seconds.`
         : `Step ${index + 1}: intervals need finite 0 <= start < end < 86400; end must fit the source.`);
     checkLine(text, index);
     if (typeof chapter !== 'string' || !chapter.trim() || chapter.length > CHAPTER_LIMIT || /[\r\n\u0000-\u001f]|-->/.test(chapter))
