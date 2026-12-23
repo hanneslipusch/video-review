@@ -10,7 +10,7 @@ import { providers, redact, speakAll, type Provider } from './voiceover';
 
 const usage = `  video-review frames <video> --out <directory>                              find each step's times
   video-review lines <steps.json> [--captions-only]                          time the lines before you record
-  video-review build <video> <steps.json> --out <directory> [--captions-only]  build the review`;
+  video-review build [<video>] <steps.json> --out <directory> [--captions-only]  build the review`;
 const help = `video-review: turn recordings into a captioned, spoken review page
 
 ${usage}
@@ -25,7 +25,7 @@ The recorder, verification, hosting and sharing belong to your workflow.
 steps.json: {"title":"Saved settings","steps":[{"start":0,"end":3,"chapter":"Saved value","text":"The saved value appeared."}]}
 chapter is a short label of 1–${CHAPTER_LIMIT} characters; text is the caption and the spoken line.
 Optional source names another video or a PNG/JPG card, relative to steps.json. Steps without it use <video>
-and stay ordered; other videos use their own clock and may repeat or reorder. An image step has no start or end:
+and stay ordered; when every step names one, leave <video> out. Other videos use their own clock and may repeat or reorder. An image step has no start or end:
 {"source":"what-changed.png","chapter":"What changed","text":"Watch the attachment when the model switches."}
 Optional notes names a Markdown file, relative to steps.json, drawn in a ${NOTE_WIDTH} px panel right of the footage while
 its step plays, for what the footage cannot show, such as query counts or logs. It needs Chrome, Chromium, Edge or
@@ -78,8 +78,8 @@ try {
   const [command, video, input, ...extra] = positionals;
   if (values.help || !command) {
     console.log(help);
-  } else if (command === 'build' && video && input && values.out && !extra.length) {
-    await build(video, input, values.out, voiceProviders(values['captions-only']));
+  } else if (command === 'build' && video && values.out && !extra.length) {
+    await build(input && video, input ?? video, values.out, voiceProviders(values['captions-only']));
   } else if (command === 'lines' && video && !input && !values.out) {
     await lines(video, voiceProviders(values['captions-only']));
   } else if (command === 'frames' && video && !input && values.out && !values['captions-only']) {
