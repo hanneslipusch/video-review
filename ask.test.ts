@@ -209,6 +209,33 @@ test('what the agent changes meanwhile moves nothing the person said, drew or sa
   expect(await sent()).toMatchObject([{ text: 'fourth' }]);
 }, 60_000);
 
+test('the agent gets the version and the state that the person saw', async () => {
+  const write = (name: string, words: string) => writeFile(join(folder, name), words), go = (item: string) => page(`document.querySelector("[data-tab=${item}]").click()`);
+  const sent = async () => (JSON.parse(await run('wait', folder)) as { marks: { version: string; picture: string }[] }).marks, lines = () => page<number>('document.querySelectorAll(".page .grip").length');
+  await Promise.all([write('one.md', 'First.'), write('two.md', 'Second.'), write('press.html', '<body style="background: red"><button onclick="document.body.style.background = &quot;lime&quot;">Run</button></body>')]);
+  await review({ Plain: { 1: 'one.md', 2: 'two.md' }, Stay: { Old: 'old.png', 1: 'new.png', best: 'Old' }, Press: { 1: 'press.html' }, Two: { 1: 'new.png', 2: 'new.png' } });
+  await run('open', folder); await until(() => page('!!document.querySelector("[data-tab=Two]")')); await key('Escape');
+
+  // Without an old version each text is only itself, and the suggestion may be the old version.
+  const words = () => page<string>('document.querySelector("[data-para]").innerText');
+  await go('Plain'); expect(await words()).toBe('First.'); await key('2'); expect(await words()).toBe('Second.'); await key('z');
+  await go('Stay'); expect(await page<string>('document.querySelector("[data-shows=true]").dataset.pick')).toBe('0');
+
+  // What the person did in a page is in the picture, also when they turned to another item before they sent.
+  await go('Press'); await until(() => page('document.querySelector(".live i").style.clipPath'));
+  await draw('.live', [.05, .1], [.05, .1]); await Bun.sleep(300);
+  await page('document.querySelector("[data-input]").focus()'); await view.type('Like this'); await Bun.sleep(300); await go('Plain'); await key('Escape'); await key('s');
+  const [red, green] = await pixel((await sent())[0]!.picture, 900, 900); expect(green).toBeGreaterThan(red!);
+
+  // The same line on another version, drawn while the first is on its way, is another line.
+  await page('window.fetch = (now => (...all) => new Promise(done => setTimeout(done, 1500)).then(() => now(...all)))(fetch), 0');
+  await go('Two'); await key('1'); await key('d'); await draw('.picture[aria-label$="1"]', [.4, .5], [.6, .5]); await key('Enter');
+  await key('Escape'); await key('2'); await key('d'); await draw('.picture[aria-label$="2"]', [.4, .5], [.6, .5]);
+  expect(await sent()).toMatchObject([{ version: '1' }]); await until(() => page('!!document.querySelector("[data-state]")')); expect(await lines()).toBeGreaterThan(0);
+  await key('Enter'); expect(await sent()).toMatchObject([{ version: '2' }]);
+  await page('location.reload()'); await until(() => page('!!document.querySelector("[data-tab=Two]")')); await review({});
+}, 60_000);
+
 test('an open page shows a folder that was deleted and made again', async () => {
   await rm(folder, { recursive: true }); await mkdir(folder);
   await Promise.all([picture('old.png', 'white'), picture('new.png', 'lime')]); await review({ title: 'Made again' });

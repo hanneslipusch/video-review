@@ -1,5 +1,5 @@
 import { items, stood, versions } from './data';
-import type { Cell, Mark, Pictures, Point, Size } from './types';
+import type { Cell, Item, Mark, Pictures, Point, Size } from './types';
 
 /** A picture of another width shows all of it larger or smaller; one that only grew or shrank at its end leaves every place where it was. */
 export const scaled = (lines: Point[][], by: number) => lines.map(line => line.map(([x, y]): Point => [Math.round(x * by), Math.round(y * by)]));
@@ -25,7 +25,7 @@ export async function pictures(mark: Mark): Promise<Pictures> {
   const { item, version, text, strokes, size, theme } = mark, cell = cellOf(mark), [W, H] = size ?? [], lines = inside(strokes, H ?? 0);
   if (!cell || !W || !H || (!text && !strokes.length)) return {};
   try {
-    const image = await (cell.html ? photo(stood.get(`${item}/${versions.indexOf(version)}`) ?? cell.html, W, H, theme) : loaded(cell.image!)), scale = cell.html ? 2 : 1;
+    const image = await (cell.html ? photo(standing(item, versions.indexOf(version), cell.html), W, H, theme) : loaded(cell.image!)), scale = cell.html ? 2 : 1;
     const whole = Object.assign(document.createElement('canvas'), { width: W * scale, height: H * scale }), pen = whole.getContext('2d')!;
     pen.fillStyle = getComputedStyle(document.documentElement).backgroundColor; pen.fillRect(0, 0, whole.width, whole.height);
     pen.scale(scale, scale); pen.drawImage(image, 0, 0, W, H);
@@ -54,11 +54,22 @@ async function apart(html: string, W: number, H: number) {
   await new Promise(done => { frame.onload = done; });
   return asked(frame).finally(() => frame.remove());
 }
+const standing = (item: string, n: number, html: string) => stood.get(`${item}/${n}`) ?? html;
+/** Pages as they stood when the person last began to write or drew on them. */
+const shots = new Map<string, Promise<string | undefined>>();
+function shoot(html: string) {
+  // The large view lies over the page and may hold the same version.
+  const frame = [...document.querySelectorAll<HTMLIFrameElement>('main iframe')].findLast(({ srcdoc }) => srcdoc === html); if (!frame) return;
+  // The person may turn to another item before it answers, and a frame that left the page never does.
+  const left = new Promise<undefined>(done => new MutationObserver((_, watch) => { if (!frame.isConnected) { watch.disconnect(); done(undefined); } }).observe(document, { childList: true, subtree: true }));
+  shots.set(html, Promise.race([asked(frame), left]).catch(() => undefined));
+}
+/** Keeps how a version stands, since what the person did in it is gone once they turn to another item. */
+export const capture = ({ name, cells }: Item, n: number) => { const html = cells[n]?.html; if (html) shoot(standing(name, n, html)); };
 /** A version the agent wrote lives in a closed frame, which hands over its page as it stands (shell.html). An SVG draws that without running or loading anything. */
 async function photo(html: string, W: number, H: number, theme = 'light') {
-  const there = [...document.querySelectorAll('iframe')].find(({ srcdoc }) => srcdoc === html);
-  // The person may turn to another item before it answers, and a frame that left the page never does. Then it is opened once more, out of sight.
-  const page = there && await Promise.race([asked(there), new Promise<undefined>(done => new MutationObserver((_, watch) => { if (!there.isConnected) { watch.disconnect(); done(undefined); } }).observe(document, { childList: true, subtree: true }))]) || await apart(html, W, H);
+  if (!shots.has(html)) shoot(html);
+  const page = await shots.get(html) ?? await apart(html, W, H);
   const image = await loaded(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="${W}" height="${H}">${page}</foreignObject><style>:root{color-scheme:${theme} !important}</style></svg>`)}`);
   // Safari calls an SVG loaded before the font inside it is, and draws it without its words: https://bugs.webkit.org/show_bug.cgi?id=219770
   await new Promise(done => setTimeout(done, 300));

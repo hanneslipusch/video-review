@@ -2,6 +2,7 @@ import { realpath } from 'node:fs/promises';
 import { basename, extname, join, sep } from 'node:path';
 import { parse, type Node } from 'acorn';
 import { diffArrays, diffWordsWithSpace } from 'diff';
+import { decodeHTMLAttribute } from 'entities/decode';
 import { page, symbols } from './assets.generated';
 import type { Cell, Data, Item, Run, Size } from './page/types';
 
@@ -57,12 +58,15 @@ function markup(file: string, text: string) {
   const wrong = (at: number, why: string): never => { throw new Fault(`${file}:${lineOf(text, at)}: ${why}`); };
   const script = (code: string, at: number, type: 'module' | 'script') => {
     try { return stoppable(code, lineOf(text, at), type); }
-    catch (error) { const { pos, message } = error as { pos: number; message: string }; return wrong(at + pos, message.replace(/ \(\d+:\d+\)$/, '')); }
+    catch (error) { const { pos, message } = error as { pos: number; message: string }; throw new Fault(`${file}:${lineOf(text, at) + lineOf(code, pos) - 1}: ${message.replace(/ \(\d+:\d+\)$/, '')}`); }
   };
   // Whole pieces at a time, so what only looks like code stays as it is: in a comment, a style, another attribute.
   const safe = text.replace(/<!--[\s\S]*?-->|(<(script|style)\b(?:"[^"]*"|'[^']*'|[^"'>])*>)([\s\S]*?)(<\/\2\s*>)|<[a-z](?:"[^"]*"|'[^']*'|[^"'>])*>/gi, (all, head: string | undefined, tag: string, code: string, end: string, at: number) => {
     if (all.startsWith('<!')) return all;
-    if (!head) return all.replace(/(\son\w+\s*=\s*)("[^"]*"|'[^']*')/gi, (_, key: string, code: string, from: number) => key + code[0] + script(code.slice(1, -1), at + from + key.length + 1, 'script') + code[0]);
+    if (!head) return all.replace(/(\son\w+\s*=\s*)("[^"]*"|'[^']*')/gi, (_, key: string, code: string, from: number) => {
+      const mark = code[0]!, safe = script(decodeHTMLAttribute(code.slice(1, -1)), at + from + key.length + 1, 'script');
+      return key + mark + safe.replaceAll('&', '&amp;').replaceAll(mark, `&#${mark.charCodeAt(0)};`) + mark;
+    });
     const type = head.match(/\stype\s*=\s*["']?([^"'\s>]*)/i)?.[1] ?? '';
     // A script of any other type is data and never runs.
     if (tag.toLowerCase() === 'style' || (type && !/^module$|(java|ecma)script/i.test(type))) return all;

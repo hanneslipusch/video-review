@@ -1,6 +1,6 @@
 import { batch, computed, effect, signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import { items, kinds, now, pictured, plain, review, side, take, versions } from './data';
-import { cellOf, laid, pictures, scaled } from './shot';
+import { capture, cellOf, laid, pictures, scaled } from './shot';
 import type { Item, Mark, Point, Run, Size, View } from './types';
 
 /** One move of the pen on a version of that size: more than one line where it left the picture and came back. */
@@ -20,7 +20,7 @@ function kept<T>(name: string, start: (old: T | null) => T): Signal<T> {
 }
 
 /** What stands there before you choose: the suggestion. */
-export const first = (i: number) => items[i]!.best || kinds(items[i]!).find(n => n) || 0;
+export const first = (i: number) => items[i]!.best ?? kinds(items[i]!).find(n => n) ?? 0;
 /** What stands on the left of a pair and shows while you hold: the old version, without one the first. */
 export const old = (i: number) => kinds(items[i]!)[0] ?? 0;
 /** What the agent has. */
@@ -39,7 +39,7 @@ const turned = signal<{ n: number; beside: number } | null>(null);
 /** The large view may open on another version than the page shows. Closing it brings that one back, unless you chose there. */
 export const large = signal<{ n: number; mark?: Mark | undefined; spot?: Point | undefined } | null>(null);
 
-const place = (name: string) => versions.indexOf(name);
+const place = (name: string) => versions.indexOf(name), called = (n: number) => versions[n] ?? `${n}`;
 export const drafts: Signal<Draft>[] = [], notes: ReadonlySignal<Mark[]>[] = [], unsent: ReadonlySignal<Mark[]>[] = [];
 const sentPick = (i: number) => { const n = place(notes[i]!.value.findLast(m => m.picks)?.picks?.[0] ?? ''); return kinds(items[i]!).includes(n) ? n : undefined; };
 const there = (i: number, what: Stroke | number) => kinds(items[i]!).includes(typeof what === 'number' ? what : what.n);
@@ -57,8 +57,8 @@ export const right = (i: number) => [large.value?.n, turned.value?.beside, pick(
 /** What is on the screen now, where one version shows and where it stands beside the first. */
 export const seen = (i: number) => held.value ? old(i) : shown(i);
 export const seenRight = (i: number) => held.value ? old(i) : right(i);
-/** The paragraphs of a text, each with both wordings. */
-export const paragraphs = (i: number) => items[i]!.cells[right(i)]?.text ?? items[i]!.cells[0]?.text ?? [];
+/** The paragraphs of a text, each with both wordings where there is an old one. */
+export const paragraphs = (i: number) => items[i]!.cells[old(i) ? seen(i) : right(i)]?.text ?? [];
 /** The note at each paragraph on the screen: the nearest that reads in the note's version as it did then. In a version that does not show, a paragraph is the one it shares a wording with. A note missing here stands nowhere. */
 export const places = (i: number) => {
   const at = new Map<number, Note>(), all = paragraphs(i), same = (a: Run[], b: Run[], n: number) => [0, n].some(s => plain(side(a, s)) && plain(side(a, s)) === plain(side(b, s)));
@@ -86,7 +86,7 @@ const mine = (item: Item, i: number): Mark[] => {
     part.size = to; part.strokes.push(...scaled(lines, to[0] / size[0]));
   }
   if (chosen !== undefined && !out.length) blank(chosen);
-  return out.map(({ n, ...part }, k) => ({ size: item.cells[n]?.size, ...part, id: [id, k, n, chosen, part.text, part.strokes].join('/'), item: item.name, version: versions[n] ?? `${n}`, theme: theme(), picks: k || chosen === undefined ? null : [versions[chosen]!] }));
+  return out.map(({ n, ...part }, k) => ({ size: item.cells[n]?.size, ...part, id: [id, k, n, chosen, part.text, part.strokes].join('/'), item: item.name, version: called(n), theme: theme(), picks: k || chosen === undefined ? null : [versions[chosen]!] }));
 };
 export const theme = () => matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
 const blank = (): Draft => ({ id: uid(), notes: [], on: '', did: [] });
@@ -131,11 +131,13 @@ export const quote = (i: number, to?: number | Note) => {
 };
 /** Out of the field, a note that stands nowhere lies with the loose ones. */
 effect(() => { const i = at.value, x = note(i); if (!writing.value && x?.words && ![...places(i).values()].includes(x)) quote(i); });
+/** What you write about is the page as you see it now. */
+effect(() => { if (writing.value) capture(items[at.value]!, shown(at.value)); });
 /** What was taken back, until you do something new. */
 const gone = new Map<string, Draft['did']>();
 /** Adds a line or a choice; its version shows. */
 const add = (i: number, what: Stroke | number) => batch(() => { set(i, { did: [...drafts[i]!.value.did, what] }); look(typeof what === 'number' ? what : what.n); });
-export const record = (i: number, what: Stroke | number) => { gone.delete(items[i]!.name); add(i, what); };
+export const record = (i: number, what: Stroke | number) => { if (typeof what === 'object') capture(items[i]!, what.n); gone.delete(items[i]!.name); add(i, what); };
 /** A number, its words, its key, a swipe: the version shows and is your choice. The chosen one again only shows. */
 export const press = (i: number, n: number) => { if (n === pick(i)) look(n); else record(i, n); };
 export const erase = (i: number, what = done(i).at(-1)) => batch(() => {
@@ -169,7 +171,7 @@ const receive = (all: Mark[]) => batch(() => {
   marks.value = all;
   drafts.forEach((draft, i) => {
     const d = draft.value, out = all.filter(m => m.id.startsWith(d.id)), chosen = newPick(i); if (!out.length) return;
-    const lines = new Set(out.flatMap(m => m.strokes.map(String))), had = ({ size, lines: own }: Stroke) => out.some(m => m.size && scaled(own, m.size[0] / size[0]).every(line => lines.has(String(line)))), notes = d.notes.filter(x => !out.some(m => m.quote === x.words && m.text === x.text.trim()));
+    const had = ({ n, size, lines }: Stroke) => out.some(m => m.version === called(n) && m.size && scaled(lines, m.size[0] / size[0]).every(line => m.strokes.some(own => `${own}` === `${line}`))), notes = d.notes.filter(x => !out.some(m => m.version === called(x.n) && m.quote === x.words && m.text === x.text.trim()));
     set(i, { id: uid(), notes, on: notes.some(x => x.id === d.on) ? d.on : '', did: d.did.filter((s, k) => typeof s === 'number' ? s === chosen && k === d.did.lastIndexOf(s) : !had(s)) });
     if (i === at.value) pencil.value = false;
   });
