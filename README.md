@@ -66,6 +66,45 @@ Serve the `review` folder from any static server, because browsers block its pla
 
 The folder also holds `video.mp4` for chat, `frames/` with each step's opening, middle and last frame, and `preview.gif` at 2.5× for pages that can't play video, such as a pull request. There, link the page first: GitHub shows a GIF over 5 MiB as a broken image.
 
+## Ask about pictures and pages
+
+For how something looks or reads, a page is quicker than a video. Your agent shows pictures, screens, slides, texts or its own HTML, side by side with how it was. You press the version you want, draw on it, write, and press Enter. The agent gets it at once and answers on the same page, with nothing to copy or paste.
+
+![A page shows a todo app's old and new start page side by side. Above, a red circle is drawn on the new one, and "Less space between these" is typed right beside it. Below, a moment later, the rows are closer and the agent has answered "The rows are 10 px closer now."](docs/ask.png)
+
+The `show-and-ask` skill gives your agent these steps. By hand:
+
+```sh
+video-review open todo                       # checks the folder and prints the link
+video-review wait todo                       # returns what the person sends, with a picture of the line they drew
+video-review reply todo 1 "8 px closer now." # answers on the page
+```
+
+`todo/review.json` names the things to look at and their versions, which are PNG, JPG, SVG, HTML or Markdown files:
+
+```json
+{
+  "title": "Todo app",
+  "Start page": { "Old": "old.png", "1": "calm.png", "2": "dense.html", "best": "2" },
+  "Welcome text": { "Old": "welcome-old.md", "1": "welcome.md" }
+}
+```
+
+Saving a file updates the open page. After you send, the page says "Agent has it", or "Kept for later" while no agent waits. A note that gets no answer within 20 minutes goes to the next agent that waits. Everything sent stays in `todo/.feedback`.
+
+One server on `127.0.0.1:8474` shows every opened folder and keeps running in the background. It serves only what a `review.json` names, takes marks only from its own page, and runs the agent's HTML in a closed frame that loads nothing from outside. The licences of what the page contains are at `licenses.txt` beside it.
+
+Two settings are yours to make, in `~/.config/video-review/config.json`:
+
+```json
+{
+  "feedback": "cat >> $HOME/ideas.jsonl",
+  "proxy": "https://review.example.net X-User: me"
+}
+```
+
+`feedback` adds a button for ideas about this tool, and the command gets each one as JSON on stdin. `proxy` lets you open reviews from another device: it names a proxy of your own that knows who is asking, and the header it sets.
+
 ## Voiceover
 
 The build speaks every line with the first provider whose variables are set:

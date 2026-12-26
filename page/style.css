@@ -1,0 +1,170 @@
+@font-face { font-family: Geist; src: url(geist.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f7f5f0, #171815); --ink: light-dark(#1c1d1a, #e8e6e0); --moss: light-dark(#5b6353, #a9ae9f); --rose: light-dark(#985b4c, #c08d80); --fill: light-dark(#8a8d82, #63665d);
+  --line: color-mix(in srgb, var(--ink) 13%, transparent);
+  font: 400 16px/22px Geist, sans-serif; font-variant-ligatures: none; color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; --small: 13px; --end: calc(var(--dock, 53px) + var(--keyboard, 0px) + 16px); scroll-padding: 8px 0 var(--end);
+}
+*, *::before { box-sizing: border-box; margin: 0; padding: 0; }
+button, textarea { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; }
+button { cursor: pointer; text-align: left; touch-action: manipulation; }
+/* One ring for every control: inside its box, so no edge cuts it, with a line of paper that parts it from a dark key or picture. The field draws its lower line in the same colour. */
+:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--paper); } :is(.large, textarea:focus-visible) { outline: 0; }
+.off { visibility: hidden; }
+:is(.icon, .sign, .tick) { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.icon { width: 18px; height: 18px; display: block; } .sign { width: 14px; height: 6px; } .tick { width: 14px; height: 14px; stroke-width: 2; } .line { stroke: #d92d20; }
+.tool { width: 44px; height: 44px; flex: none; display: grid; place-items: center; color: var(--moss); }
+
+/* What you press long. */
+.rows, .picture, .text { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* The page scrolls, only the bar stays, and the page ends 16 px above it. */
+main { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: var(--end); }
+.page { flex: 1; display: flex; flex-direction: column; width: var(--wide); margin: 0 auto; }
+.stage { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+/* Fixed, not sticky: in a sticky bar the browser scrolls the page at every letter you type. */
+.dock { position: fixed; inset: auto 0 var(--keyboard, 0px); z-index: 2; background: var(--paper); border-top: 1px solid var(--line); padding: 0 calc(50% - var(--wide) / 2); }
+
+/* Slanted and solid: you chose it, or it is ready to go. Slanted and thin: it shows and nothing is chosen. */
+.key { position: relative; isolation: isolate; gap: 6px; flex: none; display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 26px; padding: 0 15px; font-size: var(--small); line-height: 16px; font-weight: 600;
+  &::before { content: ''; position: absolute; z-index: -1; inset: 0 6px; transform: skewX(-26deg); }
+  [data-shows=true] > &::before { border: 1px solid var(--moss); }
+  :is([aria-pressed=true], [data-do=send], [data-do=next], .ask :last-child) > & { color: var(--paper); &::before { border: 0; background: var(--ink); } }
+  /* Nothing to send: the pale shape alone. */
+  :is([data-do=idle], .ask :placeholder-shown ~ :last-child) > & { color: inherit; &::before { background: var(--line); } }
+  /* A line or a note of yours for a version that does not show. */
+  & .sign { position: absolute; left: 50%; bottom: -9px; margin-left: -7px; } }
+
+/* What shows is in ink, the rest is quiet. */
+.rows { display: flex; flex-wrap: wrap; align-content: start; margin-left: -6px;
+  & > button { min-height: 44px; padding: 9px 6px; color: var(--moss); &[aria-current=true] { color: var(--ink); } }
+  & .key { justify-content: start; padding: 0 17px; } }
+/* Beside tall pages, one under the other. */
+.column > .rows { display: grid; margin-left: 0;
+  & > button { padding: 6px 0 5px; & + button { border-top: 1px solid var(--line); } }
+  & .key { width: max-content; } }
+
+/* The sign ends where the pictures end. */
+.head { display: flex; justify-content: end; & .names { margin-right: auto; } & > :last-child { margin-right: -13px; } }
+.names { position: relative; display: flex; margin-left: -8px; overflow: auto; scrollbar-width: none; color: var(--moss); font-size: var(--small); line-height: 18px;
+  & > button { flex: none; display: grid; grid-template-columns: max-content 1fr; align-content: center; align-items: center; column-gap: 6px; height: 44px; padding: 0 8px; white-space: nowrap; &[aria-current=true] > span { box-shadow: 0 6px var(--paper), 0 8px var(--ink); } }
+  & .icon { display: inline; margin: 0 6px 0 -24px; vertical-align: -4px; } & span:has(.icon) { padding-left: 24px; }
+  /* As wide as when sent, so no name ever moves. */
+  & [data-room]::after { content: attr(data-room); grid-column: 1 / -1; height: 0; padding-right: 20px; visibility: hidden; font-weight: 700; } & :has(.icon)::after { padding-left: 24px; }
+  /* A place for the tick or a sign, kept while there is none. */
+  & b { display: flex; width: 14px; }
+  /* Dark and heavy: the agent has all of it. */
+  & [data-sent=true] { font-weight: 700; color: var(--ink); } }
+
+[role=alert] { width: 100%; padding-top: 8px; font-size: var(--small); line-height: 18px; font-weight: 600; color: var(--rose); }
+/* One to five lines, never fewer than three when the keyboard leaves little room. */
+textarea {
+  display: block; flex: 1; min-width: 0; height: auto; resize: none; field-sizing: content; scrollbar-width: none;
+  min-height: 52px; max-height: calc(30px + clamp(66px, round(down, (100dvh - var(--keyboard, 0px)) * .16, 22px), 110px));
+  border: solid transparent; border-width: 15px 44px 15px 0; box-shadow: none;
+  &::placeholder { color: var(--moss); opacity: 1; }
+  &:focus { box-shadow: inset 0 -2px var(--ink); }
+}
+.bar, .note, .ask:popover-open { display: flex; flex-wrap: wrap; align-items: flex-end; }
+.bar {
+  & .room { flex: 1; min-width: 0; min-height: 52px; }
+  & .key { min-width: 48px; }
+  & :is([data-pencil], [data-undo], [data-send]) { height: 52px; display: grid; place-items: center; color: var(--moss); }
+  /* It lies in the room the field keeps for it, so nothing moves when it comes. */
+  & .note:not(.pop) { & [data-undo] { margin-left: -44px; } & .gets { order: -1; } } }
+
+/* The note beside what was drawn, and under it what the agent gets. */
+.note:not(.beside) { translate: none !important; }
+.beside { left: 0; top: 0; z-index: 1; [data-pen] & { opacity: .15; pointer-events: none; } }
+.pop {
+  position: fixed; width: 320px; max-width: calc(100vw - 16px);
+  background: var(--paper); border: 1px solid var(--fill); border-radius: 6px; box-shadow: 0 6px 24px #0003;
+  &:has([aria-expanded=true]) { width: 440px; }
+  & textarea { flex-basis: 100%; min-height: 46px; border-width: 12px; &:focus { box-shadow: none; } }
+  & > button { height: 44px; }
+  & [role=alert] { padding: 0 12px; }
+  & > :last-child { margin-right: 6px; }
+  & .gets { flex: 1; width: auto; height: auto; &[aria-expanded=true] { flex-basis: 100%; & + button { margin-left: auto; } } }
+}
+/* Feedback on this page itself, at the sign that opened it. */
+.ask {
+  inset: 44px calc(50% - var(--wide) / 2) auto auto; color: inherit; max-height: calc(100dvh - var(--end));
+  & textarea { flex-basis: 0; }
+  .phone > & { inset: auto 8px calc(var(--end) - 8px) auto; }
+  .desk:has(.large) > & { inset: auto auto calc(var(--end) - 8px) calc(50% - var(--wide) / 2); }
+}
+.gets { display: block; width: 100%; min-height: 44px; padding: 0 12px 10px; font-size: var(--small); line-height: 18px; color: var(--moss); border-radius: 6px;
+  & > span { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; & + span { margin-top: 12px; } }
+  & .picture { cursor: inherit; } & .halo { display: none; }
+  & q { display: block; } & .said { color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; } }
+
+/* What a control does and its key. The key alone: every control at once while Shift or "?" is down. */
+kbd { flex: none; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid var(--fill); border-radius: 3px; font: 600 12px/16px Geist, sans-serif; }
+.tip { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 4px 0 9px; background: var(--ink); color: var(--paper); border-radius: 4px; box-shadow: 0 0 0 2px var(--paper); font-size: var(--small); line-height: 18px; font-weight: 500; white-space: nowrap; &[data-still=false] { animation: tip .125s ease-out; } }
+@keyframes tip { from { opacity: 0; scale: .97; } }
+@keyframes works { to { opacity: .35; } }
+.cap { height: auto; padding: 0; transform: translate(-50%, -50%); & kbd { border: 0; } }
+
+.picture { display: block; position: relative; overflow: hidden; flex: none; touch-action: pan-y pinch-zoom; cursor: zoom-in;
+  &::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--line); pointer-events: none; }
+  & img { position: absolute; max-width: none; pointer-events: none; }
+  & > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  & > svg path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+  /* What lies in it covers its outline, so the ring is drawn on top. */
+  &:focus-visible::before { content: ''; position: absolute; z-index: 1; inset: 0; border: 2px solid var(--ink); box-shadow: inset 0 0 0 1px var(--paper); pointer-events: none; }
+  /* The pane lies over the frame, open where a control is. */
+  & .live { position: absolute; left: 0; top: 0; transform-origin: 0 0; & > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; } }
+  & .sent { opacity: .7; }
+  & .halo { stroke: #fff; stroke-width: 5.5; } & .ink { stroke: #d92d20; stroke-width: 2.75; } & .grip { stroke: transparent; stroke-width: 28; pointer-events: stroke; } }
+:is(.sent, .crop, .gets) { & .halo { stroke-width: 3; } & .ink { stroke-width: 1.5; } }
+main:has([data-pencil][aria-pressed=true]) .stage { touch-action: none; &, & .picture { cursor: crosshair; } & iframe { pointer-events: none; } } :is([data-shift], .large) iframe { pointer-events: none; } [data-shift] .picture { cursor: crosshair; }
+.gap { background: var(--line); display: grid; place-items: center; color: var(--moss); }
+
+.notes { list-style: none; font-size: var(--small); line-height: 18px; padding: 6px 0 8px;
+  & li { display: flex; gap: 12px; padding: 4px 0; align-items: center; &:has(.crop) { cursor: pointer; } & > div { min-width: 0; flex: 1; max-width: 72ch; overflow-wrap: anywhere; } } & .mine { color: var(--moss); white-space: pre-line; } & [data-reply] { font-weight: 500; }
+  & [data-state] { display: flex; align-items: center; gap: 6px; color: var(--moss); &[data-state=has] .icon { stroke-width: 3; animation: works 2s ease-in-out infinite alternate; } }
+  & .crop { flex: none; } }
+
+.text { display: grid; line-height: 24px; overflow-wrap: anywhere;
+  &.margin { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); column-gap: 48px; padding-top: 20px; }
+  & > div { min-width: 0; padding-bottom: 12px; &.point:has(+ .point) { padding-bottom: 2px; } &.title { font-size: 20px; line-height: 26px; font-weight: 600; &:not(:first-child) { padding-top: 12px; } } }
+  & p[data-para] { position: relative; display: grid; cursor: pointer; & > span { grid-area: 1 / 1; } }
+  &[data-told=true] p[data-para]:not([aria-current=true]) { color: color-mix(in srgb, var(--ink) 62%, var(--paper)); }
+  /* What you write about, and what a note of yours still waits for. */
+  & p::before { position: absolute; inset: 2px auto 2px -12px; width: 2px; } & p:is([aria-current=true], [data-noted=true])::before { content: ''; background: var(--ink); }
+  & .notes { padding: 2px 0 0 20px; } & .rows { margin: -10px 0 0 -23px; } }
+del, ins { border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; text-decoration: none; }
+ins { background: light-dark(#e1ebd7, #2c3a22); text-decoration: underline 1px light-dark(#648248, #7f9f62); text-underline-offset: 4px; } del { background: light-dark(#f1ddd5, #46302a); text-decoration: line-through 1px var(--rose); }
+.phone del { background: none; color: light-dark(#82665c, #b3988d); text-decoration-color: currentColor; }
+/* The old wording is the text again: nothing about it is struck, and where the new one stands beside it, that one steps back. */
+[data-old=true] { & del { background: none; color: inherit; text-decoration: none; } & ins { background: none; text-decoration: none; color: color-mix(in srgb, var(--ink) 58%, var(--paper)); } }
+
+/* As large as the room allows, and so are its words. */
+.desk { --small: 14px; } @media (min-width: 1600px) { .desk { --small: 15px; } }
+
+.pair { display: grid; grid: auto auto / auto-flow minmax(0, 1fr); column-gap: 16px; }
+/* What you wrote stands beside the letters, so the picture keeps the height. */
+.desk .flip { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 24px; align-content: start; & > :first-child { grid-column: 1 / -1; } }
+
+.phone { & .stage { padding-top: 12px; & > .picture { align-self: center; } }
+  & .names { margin-right: -8px; }
+  & .pair { column-gap: 8px; &.stacked { grid: auto / 1fr; } }
+  & .letters { border-bottom: 1px solid var(--line); }
+  & .bar :is([data-send], [data-pencil]) > .key { height: 36px; &::before { inset: 0 9px; } } & .bar [data-send] > .key { width: 56px; } }
+
+.letters { display: flex; & > [data-feedback] { margin-left: auto; } }
+.large { position: fixed; inset: 0 0 auto; z-index: 2; background: var(--paper); touch-action: none; & .picture { height: 100%; aspect-ratio: auto !important; touch-action: none; cursor: grab; &::after { content: none; } & img { outline: 1px solid var(--line); outline-offset: -1px; } } }
+:root:has(.large) { overflow: hidden; & .desk .dock { display: flex; align-items: center; gap: 24px; & .bar { flex: 1; } } }
+
+/* Every control answers a mouse, and a press in the next frame. */
+@media (hover: hover) {
+  .tool:hover, .gets:hover, [data-pencil]:hover, .rows > button:hover, textarea:hover::placeholder { color: var(--ink); } .names > [aria-current=false]:hover > span { box-shadow: 0 6px var(--paper), 0 8px var(--fill); }
+  [data-pick][aria-pressed=false]:hover > .key::before { border: 1px solid var(--ink); } :is([aria-pressed=true], [data-send][aria-disabled=false]):hover > .key { opacity: .85; }
+  .picture:hover::after, li:hover > .crop > ::after { border-color: var(--moss); } p[data-para]:hover::before { content: ''; background: var(--fill); }
+}
+button:not(.picture) > * { transition: transform .12s; } button:not(.picture):active > * { transform: scale(.97); } [aria-disabled=true] { cursor: default; }
+/* The keyboard is open: room for what you write about. */
+@media (max-width: 599px) and (max-height: 470px) { .phone .dock > :is(.head, .letters) { display: none; } }
+/* A key shows its result at once. */
+[data-keys] :is(*, *::before) { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }

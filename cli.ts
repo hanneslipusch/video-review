@@ -1,17 +1,23 @@
 #!/usr/bin/env bun
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { CHAPTER_LIMIT, LINK_LABEL_LIMIT, lineSeconds, parseLines } from './contract';
+import { reply, takeFaults, wait } from './feedback';
 import { requireFFmpeg, speechSeconds } from './ffmpeg';
 import { frames, FRAME_STEP } from './frames';
 import { ICONS } from './icons';
 import { build, HEIGHT, NOTE_WIDTH, WIDTH } from './review';
+import { attend, open, serve } from './serve';
 import { providers, redact, speakAll, type Provider } from './voiceover';
 
 const usage = `  video-review frames <video> --out <directory>                              find each step's times
   video-review lines <steps.json> [--captions-only]                          time the lines before you record
-  video-review build [<video>] <steps.json> --out <directory> [--captions-only]  build the review`;
-const help = `video-review: turn recordings into a captioned, spoken review page
+  video-review build [<video>] <steps.json> --out <directory> [--captions-only]  build the review
+
+  video-review open <folder>                show pictures, slides, texts or HTML on a page to choose, draw and write on
+  video-review wait <folder>                block until the person sends, then print what they sent
+  video-review reply <folder> <n> "<text>"  answer their mark n on the page`;
+const help = `video-review: turn recordings into a captioned, spoken review page, or ask a person about pictures and pages
 
 ${usage}
 
@@ -54,6 +60,43 @@ captions.vtt, chapters.vtt, thumbnails.vtt, thumbnails.jpg, timeline.json, and f
 index.html#t=42 opens the review at second 42; timeline.json gives each step's second as at.
 Source audio is removed. Inputs are never changed.
 build prints one JSON object listing the frames. Read each; if one does not show what its caption says, fix steps.json and build again.
+
+open shows a folder that holds review.json and the files it names. Each item is one thing to look at, in its versions:
+{"title":"Todo app","Start page":{"icon":"list-todo","best":"2","Old":"old.png","1":"calm.png","2":"dense.html"},
+ "Welcome text":{"Old":"welcome-old.md","1":"welcome.md"}}
+A version is Old (how it was) or 1 to 9, and a .png, .jpg, .svg, .html or .md file, or {"file":"dark.png","icon":"moon"}.
+A file that lies outside the folder, also through a symlink, is refused. All other words of an item are optional:
+best   the version you suggest
+view   "pair" shows Old and new side by side, for a changed layout; "flip" shows one, large, in the same place, for
+       text to read or a small shift. Without it the page decides by size.
+name   what the page calls the item, where it differs from its key
+icon   a name from https://lucide.dev/icons, for items that differ in kind (chart, map, screen)
+.md files show as text, with the words that changed since Old marked; they stand only beside other .md files.
+.html is for what you draw for this review; show a screen that exists as a screenshot. Write only what belongs in the
+body, with its own <style> and <script>. Font, light and dark, h1, table, button and
+input look right already. Colours: var(--ink), var(--moss) quiet, var(--fill) bars, var(--line) hairlines, var(--paper),
+var(--rose) accent. An icon: <i data-lucide="map"></i>. It has to fit 960×540, and 360×480 on a phone
+(@media (max-width:500px)), or sets a size: <meta name="viewport" content="width=800,height=600">. Beside pictures it
+gets their size. It loads nothing from outside: put data and pictures (data:) into the file.
+open names each fault by file and line, and what broke in your .html while the page was looked at. Saving a file updates
+the open page. One server on 127.0.0.1 serves every opened folder and keeps running.
+
+wait prints {"marks":[{"n":3,"item":"Start page","version":"2","text":"Less space here","quote":null,"picks":["2"],
+"theme":"dark","picture":"….jpg","cutout":"….jpg"}]}. text, picture and cutout are about version; both pictures hold the
+person's red line, cutout only the part around it. A browser that cannot draw them sends strokes instead, the line's points
+in pixels of the version, whose size comes along. quote is the paragraph of a text they wrote about. picks is the version
+to go on with, null when they pressed none since their last mark on this item. A mark is given once, also when it was
+sent while nobody waited, and again when its words or line got no reply for 20 minutes. The page says "Agent has it" from
+wait to reply, and "Kept for later" while no agent waits. Everything sent stays in the folder's .feedback, which no
+command deletes.
+
+$XDG_CONFIG_HOME/video-review/config.json (default ~/.config) holds the person's settings, all optional:
+port      the server's port, 8474 unless set; one that runs keeps its own
+feedback  a shell command, such as "cat >> $HOME/ideas.jsonl". The page then has a button for feedback on this tool, and
+          the command gets each one as JSON on stdin.
+proxy     "https://review.example.net X-User: me": the address of a proxy they run in front of the server, which open
+          then prints, and a header with its value that every request has to carry
+
 Exit 0: done, 1: runtime failure, 2: usage.`;
 
 // build and lines decide alike, so lines times each step as the build will play it.
@@ -84,8 +127,22 @@ try {
     await lines(video, voiceProviders(values['captions-only']));
   } else if (command === 'frames' && video && !input && values.out && !values['captions-only']) {
     await frames(video, values.out);
+  } else if (command === 'open' && video && !input) {
+    const folder = await realpath(video);
+    console.log(await open(folder));
+    const faults = takeFaults(folder);
+    if (faults) console.error(`Broke on the page since the last open:\n${faults}`);
+  } else if (command === 'wait' && video && !input) {
+    const folder = await realpath(video), done = new AbortController();
+    void attend(folder, done.signal);
+    console.log(JSON.stringify({ marks: await wait(folder) }, null, 1));
+    done.abort();
+  } else if (command === 'reply' && video && input && extra.length === 1 && extra[0]!.trim()) {
+    reply(await realpath(video), input, extra[0]!);
+  } else if (command === 'serve' && !video) {
+    serve();
   } else {
-    console.error(`Usage:\n${usage}\n\nvideo-review --help explains steps.json and the outputs.`);
+    console.error(`Usage:\n${usage}\n\nvideo-review --help explains steps.json, review.json and the outputs.`);
     process.exitCode = 2;
   }
 } catch (error) {

@@ -1,6 +1,6 @@
 {
   "name": "video-review",
-  "version": "0.10.2",
-  "description": "Turn an agent's screen recording into a narrated review video.",
+  "version": "0.11.0",
+  "description": "Turn an agent's screen recording into a narrated review video, or ask a person about pictures and pages.",
   "author": { "name": "Hannes Lipusch" }
 }

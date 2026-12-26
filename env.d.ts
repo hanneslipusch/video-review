@@ -7,5 +7,6 @@ declare module 'bun' {
     ELEVENLABS_API_KEY?: string;
     ELEVENLABS_VOICE_ID?: string;
     XDG_CACHE_HOME?: string;
+    XDG_CONFIG_HOME?: string;
   }
 }

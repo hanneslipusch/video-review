@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'">
+<style>
+@font-face { font-family: Geist; src: url(FONT); font-weight: 100 900; }
+:root { color-scheme: light dark; COLOURS }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; overflow: hidden; font: 400 16px/22px Geist, sans-serif; font-variant-ligatures: none; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; user-select: none; -webkit-user-select: none; touch-action: pan-y pinch-zoom; }
+body { height: 100%; padding: 32px; overflow: hidden; }
+body.drawing { padding: 0; & > svg { display: block; width: 100%; height: 100%; } }
+h1, h2 { font-size: 20px; line-height: 26px; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; } th, td { padding: 9px 16px 8px 0; border-bottom: 1px solid var(--line); text-align: left; } :is(th, td):last-child { padding-right: 0; } th { font-weight: 400; color: var(--moss); }
+button, input, select, textarea { font: inherit; color: inherit; accent-color: var(--ink); } button, select, textarea, input:not([type=range], [type=checkbox], [type=radio]) { min-height: 44px; padding: 0 14px; border: 1px solid var(--moss); background: none; border-radius: 0; } button, label, input[type=range] { cursor: pointer; }
+@media (hover: hover) { button:hover { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); } } button:active { background: var(--line); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--paper); } :is(a, summary, [type=checkbox], [type=radio]):focus-visible { outline-offset: 2px; box-shadow: none; }
+.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+text { fill: currentColor; }
+@media (max-width: 500px) { body { padding: 20px; } h1, h2 { font-size: 17px; line-height: 22px; } th, td { padding-block: 7px 6px; } }
+</style>
+<script>
+{
+  /* Taken now: a script of the agent may well call something of its own `parent` or `Date`. */
+  const page = parent, clock = Date.now, say = m => page.postMessage(m, '*'), typed = 'textarea, select, [contenteditable], input:not([type=range], [type=checkbox], [type=radio], [type=button])';
+  let was, broken, over, waits, turns = 0, spent = 0, last = 0;
+  const fault = (text, line) => { if (over) return; broken = true; say(`${__file}${line ? ':' + line : ''}: ${text}`); };
+  /* The channel answers when this task ends. A long gap is a machine that slept, so it counts little. */
+  const task = new MessageChannel(); task.port1.onmessage = () => { waits = false; };
+  window.__turn = (line, limit = 2000) => {
+    if (over) throw over;
+    if (!waits) { waits = true; spent = 0; last = clock(); task.port2.postMessage(0); }
+    /* 17 is prime, so a loop and its helpers are asked in turn. */
+    if (++turns % 17) return;
+    const now = clock(); spent += Math.min(now - last, 500); last = now;
+    if (spent < limit) return;
+    fault('it ran for 2 s without a pause, so it was stopped', line); throw over = Error('stopped');
+  };
+  addEventListener('error', e => fault(e.message, e.lineno)); addEventListener('unhandledrejection', e => fault(e.reason));
+  addEventListener('securitypolicyviolation', e => fault('nothing from outside loads here: ' + e.blockedURI, e.lineNumber));
+  /* Where the hand works here, a label with its field once; everywhere else it stays with the page. */
+  const hands = 'button, input, select, textarea, a[href], label, summary, [tabindex], [onclick], [contenteditable]';
+  const tell = () => { const all = [...document.querySelectorAll(hands)].filter(e => !e.parentElement.closest(hands)).map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }); if (was !== (was = String(all) + '.')) say(all); };
+  addEventListener('load', () => document.fonts.ready.then(() => {
+    if (broken) return;
+    const { scrollWidth: w, scrollHeight: h } = document.body; if (w > innerWidth + 1 || h > innerHeight + 1) say(`${__file}: it needs ${w} by ${h}, the frame has ${innerWidth} by ${innerHeight}`);
+    tell(); new MutationObserver(tell).observe(document, { subtree: true, childList: true, attributes: true }); new ResizeObserver(tell).observe(document.body);
+  }));
+  /* After a press the keys belong to the page again, except in a field you type into. */
+  addEventListener('click', e => { if (e.detail && !e.target.closest(typed)) say(0); }); addEventListener('change', e => { if (!e.target.matches(typed) || e.target.matches('select')) say(0); }); addEventListener('keydown', e => { if (e.key === 'Escape') say(0); });
+  /* Hands over the page as it stands: what a script built, a person typed or a canvas shows is not in its source. */
+  addEventListener('message', ({ data, ports: [port] }) => {
+    if (data !== 'shot') return;
+    const copy = document.documentElement.cloneNode(true), all = 'input, textarea, option, canvas', live = [...document.querySelectorAll(all)];
+    copy.querySelectorAll(all).forEach((e, i) => {
+      const now = live[i];
+      if (now.matches('canvas')) { const image = new Image(); for (const { name, value } of now.attributes) image.setAttribute(name, value); image.src = now.toDataURL(); e.replaceWith(image); }
+      else if (now.matches('option')) e.toggleAttribute('selected', now.selected);
+      else if (now.matches('textarea')) e.textContent = now.value;
+      else { e.setAttribute('value', now.value); e.toggleAttribute('checked', now.checked); }
+    });
+    copy.querySelectorAll('script, meta').forEach(e => e.remove());
+    document.fonts.ready.then(() => port.postMessage(new XMLSerializer().serializeToString(copy)));
+  });
+}
+</script>
