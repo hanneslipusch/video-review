@@ -121,7 +121,7 @@ main:has([data-pencil][aria-pressed=true]) .stage { touch-action: none; &, & .pi
 .gap { background: var(--line); display: grid; place-items: center; color: var(--moss); }
 
 .notes { list-style: none; font-size: var(--small); line-height: 18px; padding: 6px 0 8px;
-  & li { display: flex; gap: 12px; padding: 4px 0; align-items: center; &:has(.crop) { cursor: pointer; } & > div { min-width: 0; flex: 1; max-width: 72ch; overflow-wrap: anywhere; } } & .mine { color: var(--moss); white-space: pre-line; } & [data-reply] { font-weight: 500; }
+  & li { display: flex; gap: 12px; padding: 4px 0; align-items: center; &:has(.crop) { cursor: pointer; } & > div { min-width: 0; flex: 1; max-width: 72ch; overflow-wrap: anywhere; } } & .mine { color: var(--moss); white-space: pre-line; } & button.mine { min-height: 44px; flex: 1; } & [data-reply] { font-weight: 500; }
   & [data-state] { display: flex; align-items: center; gap: 6px; color: var(--moss); &[data-state=has] .icon { stroke-width: 3; animation: works 2s ease-in-out infinite alternate; } }
   & .crop { flex: none; } }
 

@@ -62,8 +62,8 @@ export async function wait(folder: string) {
       const names = readdirSync(at(folder)), picture = names.includes(`${n}.jpg`);
       return [{ n, item, version, text, quote, picks, theme,
         ...(picture && { picture: at(folder, `${n}.jpg`) }), ...(names.includes(`${n}-cut.jpg`) && { cutout: at(folder, `${n}-cut.jpg`) }),
-        // Where the browser could not draw the picture, the line itself says where it is.
-        ...(strokes.length && !picture && { strokes, size }) }];
+        // Where the browser could not draw the picture, or a line lies below one that got shorter, the line itself says where it is.
+        ...((!picture || strokes.some(line => line.every(([, y]) => y > size![1]))) && strokes.length && { strokes, size }) }];
     });
     if (got.length) return got;
   }

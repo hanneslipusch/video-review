@@ -83,12 +83,12 @@ the open page. One server on 127.0.0.1 serves every opened folder and keeps runn
 
 wait prints {"marks":[{"n":3,"item":"Start page","version":"2","text":"Less space here","quote":null,"picks":["2"],
 "theme":"dark","picture":"….jpg","cutout":"….jpg"}]}. text, picture and cutout are about version; both pictures hold the
-person's red line, cutout only the part around it. A browser that cannot draw them sends strokes instead, the line's points
-in pixels of the version, whose size comes along. quote is the paragraph of a text they wrote about. picks is the version
-to go on with, null when they pressed none since their last mark on this item. A mark is given once, also when it was
-sent while nobody waited, and again when its words or line got no reply for 20 minutes. The page says "Agent has it" from
-wait to reply, and "Kept for later" while no agent waits. Everything sent stays in the folder's .feedback, which no
-command deletes.
+person's red line, cutout only the part around it. Where a browser cannot draw them, or the version ended above a line
+since, strokes has the line's points in pixels of the version and size how large that is. quote is the paragraph of a
+text they wrote about. picks is the version to go on with, null when they pressed none since their last mark on this
+item. A mark is given once, also when it was sent while nobody waited, and again when its words or line got no reply for
+20 minutes. The page says "Agent has it" from wait to reply, and "Kept for later" while no agent waits. Everything sent
+stays in the folder's .feedback, which no command deletes.
 
 $XDG_CONFIG_HOME/video-review/config.json (default ~/.config) holds the person's settings, all optional:
 port      the server's port, 8474 unless set; one that runs keeps its own

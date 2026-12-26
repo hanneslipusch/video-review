@@ -1,14 +1,14 @@
 import { batch, computed, effect, signal, type ReadonlySignal, type Signal } from '@preact/signals';
-import { about, items, kinds, now, pictured, plain, review, side, take, versions } from './data';
+import { items, kinds, now, pictured, plain, review, side, take, versions } from './data';
 import { cellOf, laid, pictures, scaled } from './shot';
-import type { Item, Mark, Point, Size, View } from './types';
+import type { Item, Mark, Point, Run, Size, View } from './types';
 
 /** One move of the pen on a version of that size: more than one line where it left the picture and came back. */
 type Stroke = { n: number; size: Size; lines: Point[][] };
-/** `k` is the paragraph it was typed for, `words` how that read, `n` the version on the screen at that moment. */
-type Note = { k: number | null; n: number; words: string | null; text: string };
-/** What a person did at one item and has not sent. `did` holds each line and each choice (a version's number) in order, so the last can be taken back; `on` is the paragraph the field belongs to, `view` how they want to see it. A changed file rewrites none of this: only where it shows is worked out anew. */
-type Draft = { id: string; notes: Note[]; on: number | null; did: (Stroke | number)[]; view?: View };
+/** As typed: `k` is the paragraph's place and `words` how it read in version `n`, the one on the screen at that moment. The note for the whole item has the id '' and no words. Only the person changes one; `places` says where it stands. */
+export type Note = { id: string; n: number; k: number; words: string | null; text: string };
+/** What a person did at one item and has not sent. `did` holds each line and each choice (a version's number) in order, so the last can be taken back; `on` is the note in the field, `view` how they want to see it. A changed file rewrites none of this: only where it shows is worked out anew. */
+type Draft = { id: string; notes: Note[]; on: string; did: (Stroke | number)[]; view?: View };
 
 const KEY = `video-review/${review}`, uid = () => `${Date.now()}-${Math.random()}`;
 const read = <T>(key: string): T | null => JSON.parse(localStorage.getItem(key) ?? 'null');
@@ -42,11 +42,14 @@ export const large = signal<{ n: number; mark?: Mark | undefined; spot?: Point |
 const place = (name: string) => versions.indexOf(name);
 export const drafts: Signal<Draft>[] = [], notes: ReadonlySignal<Mark[]>[] = [], unsent: ReadonlySignal<Mark[]>[] = [];
 const sentPick = (i: number) => { const n = place(notes[i]!.value.findLast(m => m.picks)?.picks?.[0] ?? ''); return kinds(items[i]!).includes(n) ? n : undefined; };
-const lastPick = (i: number) => drafts[i]!.value.did.findLast(d => typeof d === 'number');
+const there = (i: number, what: Stroke | number) => kinds(items[i]!).includes(typeof what === 'number' ? what : what.n);
+/** What can show: a line or a choice whose version is gone waits until that returns. */
+export const done = (i: number) => drafts[i]!.value.did.filter(d => there(i, d));
+const lastPick = (i: number) => done(i).findLast(d => typeof d === 'number');
 /** What a person chose: the last number they pressed. The agent's suggestion is never in here. */
 export const pick = (i: number) => lastPick(i) ?? sentPick(i);
 /** The lines nobody has yet. */
-export const inked = (i: number) => drafts[i]!.value.did.filter(d => typeof d === 'object');
+export const inked = (i: number) => done(i).filter(d => typeof d === 'object');
 /** What shows; a note typed now belongs to it. */
 export const shown = (i: number) => large.value?.n ?? turned.value?.n ?? pick(i) ?? first(i);
 /** The version that stands beside the first one. */
@@ -56,6 +59,16 @@ export const seen = (i: number) => held.value ? old(i) : shown(i);
 export const seenRight = (i: number) => held.value ? old(i) : right(i);
 /** The paragraphs of a text, each with both wordings. */
 export const paragraphs = (i: number) => items[i]!.cells[right(i)]?.text ?? items[i]!.cells[0]?.text ?? [];
+/** The note at each paragraph on the screen: the nearest that reads in the note's version as it did then. In a version that does not show, a paragraph is the one it shares a wording with. A note missing here stands nowhere. */
+export const places = (i: number) => {
+  const at = new Map<number, Note>(), all = paragraphs(i), same = (a: Run[], b: Run[], n: number) => [0, n].some(s => plain(side(a, s)) && plain(side(a, s)) === plain(side(b, s)));
+  for (const note of drafts[i]!.value.notes) if (note.words) {
+    const { n, words } = note, own = items[i]!.cells[n]?.text, reads = (runs: Run[]) => plain(side(!n || own === all ? runs : own?.find(o => same(o, runs, n)) ?? [], n));
+    const k = [...all.keys()].filter(k => !at.has(k) && reads(all[k]!) === words).sort((a, b) => Math.abs(a - note.k) - Math.abs(b - note.k))[0];
+    if (k !== undefined) at.set(k, note);
+  }
+  return at;
+};
 
 /** The choice the agent does not have yet. */
 const newPick = (i: number) => { const n = lastPick(i); return n === sentPick(i) ? undefined : n; };
@@ -76,30 +89,15 @@ const mine = (item: Item, i: number): Mark[] => {
   return out.map(({ n, ...part }, k) => ({ size: item.cells[n]?.size, ...part, id: [id, k, n, chosen, part.text, part.strokes].join('/'), item: item.name, version: versions[n] ?? `${n}`, theme: theme(), picks: k || chosen === undefined ? null : [versions[chosen]!] }));
 };
 export const theme = () => matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
-const blank = (): Draft => ({ id: uid(), notes: [], on: null, did: [] });
+const blank = (): Draft => ({ id: uid(), notes: [], on: '', did: [] });
 const saved = new Map<string, Signal<Draft>>();
 const keep = (name: string) => { const draft = saved.get(name) ?? kept<Draft>(`draft/${name}`, old => old ?? blank()); saved.set(name, draft); return draft; };
-const there = (i: number, what: Stroke | number) => kinds(items[i]!).includes(typeof what === 'number' ? what : what.n);
-/** A note finds its paragraph again by its words, the nearest one no other note has. Without one it stands in the field for the whole item. A line and a choice go only with their version. */
-const fit = (draft: Draft, i: number): Draft => {
-  const taken = new Set<number>(), notes = draft.notes.map(x => {
-    if (x.k === null) return x;
-    const all = x.n && items[i]!.cells[x.n]?.text || paragraphs(i), far = (k: number) => Math.abs(k - x.k!);
-    const k = [...all.keys()].filter(k => about(x.words, all[k]!) && !taken.has(k)).sort((a, b) => far(a) - far(b))[0] ?? null;
-    if (k !== null) taken.add(k);
-    return { ...x, k };
-  });
-  // The field stays with the note it shows.
-  const on = notes[draft.notes.findIndex(x => x.k === draft.on)];
-  return { ...draft, notes: on ? [on, ...notes.filter(x => x !== on)] : notes, on: on?.k ?? null, did: draft.did.filter(d => there(i, d)) };
-};
 /** By name, so an item keeps what is yours wherever the agent moves it. */
 const own = () => {
   drafts.length = notes.length = unsent.length = 0;
   items.forEach((item, i) => {
-    const draft = drafts[i] = keep(item.name);
+    drafts[i] = keep(item.name);
     notes[i] = computed(() => marks.value.filter(m => m.item === item.name)); unsent[i] = computed(() => mine(item, i));
-    draft.value = fit(draft.value, i);
   });
 };
 own();
@@ -119,19 +117,20 @@ export const set = (i: number, part: Partial<Draft>) => { drafts[i]!.value = { .
 export const go = (i: number) => { if (items[i]) batch(() => { at.value = i; pencil.value = false; held.value = false; turned.value = null; if (large.value) { if (pictured(items[i]!)) large.value = { n: pick(i) ?? first(i) }; else shrink(); } }); };
 const look = (n: number) => batch(() => { held.value = false; turned.value = { n, beside: n === old(at.value) ? right(at.value) : n }; if (large.value) large.value = { ...large.value, n }; });
 export const step = (i: number, by: number) => { const all = kinds(items[i]!), to = all[all.indexOf(shown(i)) + by]; if (to !== undefined) press(i, to); };
-/** The note in the field: every paragraph has its own. */
-export const note = (i: number) => { const { notes, on } = drafts[i]!.value; return notes.find(x => x.k === on)?.text ?? ''; };
-const blankNote = (i: number, k: number | null): Note => { const n = shown(i); return { k, n, words: k === null ? null : plain(side(paragraphs(i)[k] ?? [], n)) || null, text: '' }; };
+/** The note in the field. */
+export const note = (i: number) => { const { notes, on } = drafts[i]!.value; return notes.find(x => x.id === on); };
+/** The one for the whole item goes with the version it is typed on, any other stays with its own. */
 export const write = (i: number, text: string) => {
-  // Begun on one wording, it stays with that and its version.
-  const { notes, on } = drafts[i]!.value, was = notes.find(x => x.k === on), next = { ...was?.text && was.words ? was : blankNote(i, on), text };
-  set(i, { notes: (was ? notes.map(x => x === was ? next : x) : [...notes, next]).filter(x => x.text || x.k !== null) });
+  const was = note(i), next = { ...was?.words ? was : { id: '', n: shown(i), k: 0, words: null }, text }, { notes } = drafts[i]!.value;
+  set(i, { notes: (was ? notes.map(x => x === was ? next : x) : [...notes, next]).filter(x => x.text || x.words) });
 };
-/** The field belongs to a paragraph from now on. Its words are kept at once, so it is found again even before you write. */
-export const quote = (i: number, on: number | null) => {
-  const notes = drafts[i]!.value.notes.filter(x => x.text);
-  set(i, { on, notes: on === null || notes.some(x => x.k === on) ? notes : [...notes, blankNote(i, on)] });
+/** The field belongs to this from now on: a paragraph, a note, or without either the whole item. */
+export const quote = (i: number, to?: number | Note) => {
+  const n = shown(i), was = typeof to === 'number' ? places(i).get(to) : to, next = was ?? (typeof to === 'number' ? { id: uid(), n, k: to, words: plain(side(paragraphs(i)[to]!, n)), text: '' } : undefined);
+  set(i, { on: next?.id ?? '', notes: [...drafts[i]!.value.notes.filter(x => x.text || x === was), ...next && !was ? [next] : []] });
 };
+/** Out of the field, a note that stands nowhere lies with the loose ones. */
+effect(() => { const i = at.value, x = note(i); if (!writing.value && x?.words && ![...places(i).values()].includes(x)) quote(i); });
 /** What was taken back, until you do something new. */
 const gone = new Map<string, Draft['did']>();
 /** Adds a line or a choice; its version shows. */
@@ -139,7 +138,7 @@ const add = (i: number, what: Stroke | number) => batch(() => { set(i, { did: [.
 export const record = (i: number, what: Stroke | number) => { gone.delete(items[i]!.name); add(i, what); };
 /** A number, its words, its key, a swipe: the version shows and is your choice. The chosen one again only shows. */
 export const press = (i: number, n: number) => { if (n === pick(i)) look(n); else record(i, n); };
-export const erase = (i: number, what = drafts[i]!.value.did.at(-1)) => batch(() => {
+export const erase = (i: number, what = done(i).at(-1)) => batch(() => {
   if (what === undefined) return;
   const { did } = drafts[i]!.value; gone.set(items[i]!.name, [...gone.get(items[i]!.name) ?? [], what]); set(i, { did: did.toSpliced(did.lastIndexOf(what), 1) });
   if (typeof what === 'number') look(pick(i) ?? first(i));
@@ -171,7 +170,7 @@ const receive = (all: Mark[]) => batch(() => {
   drafts.forEach((draft, i) => {
     const d = draft.value, out = all.filter(m => m.id.startsWith(d.id)), chosen = newPick(i); if (!out.length) return;
     const lines = new Set(out.flatMap(m => m.strokes.map(String))), had = ({ size, lines: own }: Stroke) => out.some(m => m.size && scaled(own, m.size[0] / size[0]).every(line => lines.has(String(line)))), notes = d.notes.filter(x => !out.some(m => m.quote === x.words && m.text === x.text.trim()));
-    set(i, { id: uid(), notes, on: notes.some(x => x.k === d.on) ? d.on : null, did: d.did.filter((s, k) => typeof s === 'number' ? s === chosen && k === d.did.lastIndexOf(s) : !had(s)) });
+    set(i, { id: uid(), notes, on: notes.some(x => x.id === d.on) ? d.on : '', did: d.did.filter((s, k) => typeof s === 'number' ? s === chosen && k === d.did.lastIndexOf(s) : !had(s)) });
     if (i === at.value) pencil.value = false;
   });
 });

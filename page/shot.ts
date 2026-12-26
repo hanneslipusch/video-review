@@ -9,6 +9,9 @@ const inside = (lines: Point[][], H: number) => lines.filter(line => line.some((
 /** Where lines recorded on a size lie on the version as it is now. A page the agent wrote flows anew in another size, so there they lie nowhere until the old size returns. */
 export const laid = (lines: Point[][], from: Size | undefined, cell: Cell | undefined): Point[][] => !from || !cell?.size || cell.html && `${cell.size}` !== `${from}` ? [] : inside(scaled(lines, cell.size[0] / from[0]), cell.size[1]);
 
+/** Lines of a mark lie outside its version as it is now, so the person does not see them there. */
+export const hidden = (m: Mark) => laid(m.strokes, m.size, cellOf(m)).length < m.strokes.length;
+
 /** The part of a picture around the lines on it: 12 % of its width on each side, clipped at its edge. The page shows it and the agent gets it. */
 export function around(strokes: Point[][], [W, H]: Size): [x: number, y: number, w: number, h: number] {
   const all = strokes.flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]), room = W * .12, x = Math.max(0, Math.min(...xs) - room), y = Math.max(0, Math.min(...ys) - room);
@@ -40,18 +43,22 @@ export async function pictures(mark: Mark): Promise<Pictures> {
 
 async function loaded(src: string) { const image = Object.assign(new Image(), { src }); await image.decode(); return image; }
 
+/** The page in a frame as it stands. */
+const asked = (frame: HTMLIFrameElement) => new Promise<string>((done, fail) => {
+  const { port1, port2 } = new MessageChannel(); AbortSignal.timeout(5000).onabort = fail;
+  port1.onmessage = ({ data }) => done(data); frame.contentWindow!.postMessage('shot', '*', [port2]);
+});
+async function apart(html: string, W: number, H: number) {
+  const frame = Object.assign(document.createElement('iframe'), { srcdoc: html, style: `position:fixed;visibility:hidden;border:0;width:${W}px;height:${H}px` });
+  frame.setAttribute('sandbox', 'allow-scripts'); document.body.append(frame);
+  await new Promise(done => { frame.onload = done; });
+  return asked(frame).finally(() => frame.remove());
+}
 /** A version the agent wrote lives in a closed frame, which hands over its page as it stands (shell.html). An SVG draws that without running or loading anything. */
 async function photo(html: string, W: number, H: number, theme = 'light') {
-  let frame = [...document.querySelectorAll('iframe')].find(({ srcdoc }) => srcdoc === html), own: HTMLIFrameElement | undefined;
-  if (!frame) {
-    // It is on another page of the review by now, so it is opened once more, out of sight.
-    frame = own = Object.assign(document.createElement('iframe'), { srcdoc: html, style: `position:fixed;visibility:hidden;border:0;width:${W}px;height:${H}px` });
-    own.setAttribute('sandbox', 'allow-scripts'); document.body.append(own);
-    await new Promise(done => { own!.onload = done; });
-  }
-  const { port1, port2 } = new MessageChannel(), late = AbortSignal.timeout(5000);
-  frame.contentWindow!.postMessage('shot', '*', [port2]);
-  const page = await new Promise<string>((done, fail) => { port1.onmessage = ({ data }) => done(data); late.onabort = fail; }).finally(() => own?.remove());
+  const there = [...document.querySelectorAll('iframe')].find(({ srcdoc }) => srcdoc === html);
+  // The person may turn to another item before it answers, and a frame that left the page never does. Then it is opened once more, out of sight.
+  const page = there && await Promise.race([asked(there), new Promise<undefined>(done => new MutationObserver((_, watch) => { if (!there.isConnected) { watch.disconnect(); done(undefined); } }).observe(document, { childList: true, subtree: true }))]) || await apart(html, W, H);
   const image = await loaded(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="${W}" height="${H}">${page}</foreignObject><style>:root{color-scheme:${theme} !important}</style></svg>`)}`);
   // Safari calls an SVG loaded before the font inside it is, and draws it without its words: https://bugs.webkit.org/show_bug.cgi?id=219770
   await new Promise(done => setTimeout(done, 300));

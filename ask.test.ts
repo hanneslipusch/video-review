@@ -158,14 +158,16 @@ test('a mark sent while nobody waits is kept, given once, and not doubled when t
   await send('c');
   const given = (await Promise.all(both)).flatMap(out => (JSON.parse(out).marks as { text: string }[]).map(mark => mark.text));
   expect(given.filter(words => words !== 'c').sort()).toEqual(['a', 'b']);
+  // Each agent may have got one, and then this is still there.
+  if (!given.includes('c')) await run('wait', folder);
   await expect(run('reply', folder, '9', 'Done.')).rejects.toThrow('There is no mark 9. The last is 6.');
 }, 20_000);
 
 test('what the agent changes meanwhile moves nothing the person said, drew or saw', async () => {
-  const items = { Page: { 1: 'page.html' }, Drawn: { Old: 'old.png', 1: 'drawn.png' }, Words: { 1: 'words.md' } }, write = (name: string, words: string) => writeFile(join(folder, name), words);
+  const items = { Page: { 1: 'page.html' }, Drawn: { Old: 'old.png', 1: 'drawn.png' }, Words: { Old: 'words-old.md', 1: 'words.md', 2: 'words-2.md' } }, write = (name: string, words: string) => writeFile(join(folder, name), words);
   const go = (item: string) => page(`document.querySelector("[data-tab=${item}]").click()`), note = async (words: string) => { await page('document.querySelector("[data-input]").focus()'); await view.type(words); };
   const sent = async () => (JSON.parse(await run('wait', folder)) as { marks: { text: string; quote: string; picture: string }[] }).marks;
-  await Promise.all([write('page.html', '<style>body { background: lime }</style>'), picture('drawn.png', 'lime'), write('words.md', 'Alpha one.\n\nBravo two.')]);
+  await Promise.all([write('page.html', '<style>body { background: lime }</style>'), picture('drawn.png', 'lime'), write('words-old.md', 'Alpha.\n\nBravo is here.'), write('words.md', 'Alpha.\n\nBrand new.\n\nBravo is here.'), write('words-2.md', 'Alpha.\n\nBravo is here now.')]);
   await review({ ...items, Long: { 1: 'new.png', 2: 'new.png', 3: 'new.png' } });
   await until(() => page('!!document.querySelector("[data-tab=Long]")'));
 
@@ -175,23 +177,28 @@ test('what the agent changes meanwhile moves nothing the person said, drew or sa
   await until(() => page('!document.querySelector("[data-tab=Long]") && [...document.querySelectorAll(".picture img")].some(e => e.naturalHeight === 400)'));
   expect([await page<number>('document.querySelectorAll(".page .grip").length'), await chosen()]).toEqual([1, ['1']]);
   await key('Enter');
-  const [red, green] = await pixel((await sent())[0]!.picture, 400, 249);
+  const [line] = await sent(); expect(line).toMatchObject({ item: 'Drawn', picture: expect.any(String) });
+  const [red, green] = await pixel(line!.picture, 400, 249);
   expect(red).toBeGreaterThan(green!);
 
-  // A note stays with its paragraph when another comes above it.
-  await go('Words'); await page('document.querySelectorAll("[data-para]")[1].click()'); await note('too shor');
-  await write('words.md', 'New.\n\nAlpha one.\n\nBravo two.');
-  await until(() => page('document.querySelectorAll("[data-para]").length === 3'));
-  await note('t'); await key('Enter');
-  expect(await sent()).toMatchObject([{ text: 'too short', quote: 'Bravo two.' }]);
+  // A note stays with the paragraph and version it was typed on. Where that does not show it lies alone, and never becomes part of another.
+  const noted = () => page<number[]>('[...document.querySelectorAll("[data-para]")].flatMap((p, k) => p.dataset.noted === "true" ? [k] : [])'), alone = () => page<string[]>('[...document.querySelectorAll("button.mine")].map(e => e.innerText)');
+  await go('Words'); await page('document.querySelectorAll("[data-para]")[1].click()'); await note('drop this'); await key('Escape');
+  await key('2'); expect([await noted(), await alone()]).toEqual([[], ['drop this']]);
+  await page('document.querySelectorAll("[data-para]")[1].click()'); await note('too long'); await key('Escape');
+  await write('words-2.md', 'Alpha.'); await until(async () => (await alone()).join() === 'drop this,too long');
+  await page('document.querySelectorAll("button.mine")[1].click()'); await note('!'); await key('Escape');
+  await write('words-2.md', 'New.\n\nAlpha.\n\nBravo is here now.'); await until(async () => `${await noted()}` === '2');
+  await key('s');
+  expect(await sent()).toMatchObject([{ version: '1', quote: 'Brand new.', text: 'drop this' }, { version: '2', quote: 'Bravo is here now.', text: 'too long!' }]);
 
   // A broken page never shows, so the last good one is sent, and so is what was written while it went.
   await go('Page'); await until(() => page('document.querySelector(".live i").style.clipPath'));
   await write('page.html', '<style>body { background: red }</style><script>nothing.here()</script>');
   await until(() => page('!!document.querySelector("iframe.off")')); await Bun.sleep(500);
-  await note('first'); await key('Enter'); await go('Words'); await note('second'); await key('Enter');
+  await note('first'); await page('document.querySelector("[data-send]").click(), document.querySelector("[data-tab=Words]").click()'); await note('second'); await key('Enter');
   const both = await sent(); if (both.length < 2) both.push(...await sent());
-  expect(both).toMatchObject([{ text: 'first' }, { text: 'second' }]);
+  expect(both).toMatchObject([{ text: 'first', picture: expect.any(String) }, { text: 'second' }]);
   const [r, g] = await pixel(both[0]!.picture, 600, 600);
   expect(g).toBeGreaterThan(r!);
 
