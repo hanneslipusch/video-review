@@ -2,7 +2,6 @@ import { ICONS, type Icon } from './icons';
 import { FPS, PLAYBACK_RATE } from './playback';
 
 // What the voice reads: https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.4/sherpa-onnx/csrc/offline-tts-supertonic-impl.cc#L53
-// It tells the language of "na" from each line, which a line of one or two words is too short for.
 export const LANGUAGES = 'ar bg cs da de el en es et fi fr hi hr hu id it ja ko lt lv nl pl pt ro ru sk sl sv tr uk vi'.split(' ');
 export const CHAPTER_LIMIT = 20, LINK_LABEL_LIMIT = 40;
 // Netflix's adult reading speed and shortest subtitle event, in watching time at PLAYBACK_RATE:
@@ -13,13 +12,13 @@ export type Link = { icon?: Icon; label: string; url: string };
 // An image step has no interval: it carries start 0 and end 1, and shows for as long as its line needs.
 type Step = { start: number; end: number; chapter: string; text: string; source?: string; notes?: string; links?: Link[] };
 export const isImage = (path: string) => /\.(png|jpe?g)$/i.test(path);
-type Review = { title: string; language: string; links?: Link[]; steps: Step[] };
+type Review = { title: string; links?: Link[]; steps: Step[] };
 export type Chapter = Step & { at: number; until: number; speechSeconds: number };
 
 export function parseReview(value: unknown, duration?: number): Review {
   onlyFields(value, ['title', 'language', 'links', 'steps']);
   if (!value || typeof value !== 'object' || !('title' in value) || !('steps' in value))
-    throw new Error('Expected {title, language?, links?, steps: [{start, end, chapter, text, source?, notes?, links?}]}. See video-review --help.');
+    throw new Error('Expected {title, language, links?, steps: [{start, end, chapter, text, source?, notes?, links?}]}. See video-review --help.');
   if (typeof value.title !== 'string' || !value.title.trim() || value.title.length > 160)
     throw new Error('title must contain 1–160 characters.');
   if (!Array.isArray(value.steps) || !value.steps.length)
@@ -51,13 +50,13 @@ export function parseReview(value: unknown, duration?: number): Review {
     if (source === undefined) previousEnd = end;
     return { start, end, chapter: chapter.trim(), text: text.trim(), ...(source === undefined ? {} : { source }), ...(notes === undefined ? {} : { notes }), ...links };
   });
-  return { title: value.title.trim(), language: parseLanguage(value), ...parseLinks(value), steps };
+  return { title: value.title.trim(), ...parseLinks(value), steps };
 }
 
-export function parseLanguage(value: object): string {
-  if (!('language' in value)) return 'na';
-  if (typeof value.language !== 'string' || !LANGUAGES.includes(value.language)) throw new Error(`language must be one of ${LANGUAGES.join(', ')}.`);
-  return value.language;
+// Only the voice needs it, and guesses a line of one or two words wrong without it.
+export function parseLanguage({ language }: { language?: unknown }): string {
+  if (typeof language !== 'string' || !LANGUAGES.includes(language)) throw new Error(`language must name the one the lines are in: ${LANGUAGES.join(', ')}.`);
+  return language;
 }
 
 function onlyFields(owner: unknown, fields: string[], where = '') {

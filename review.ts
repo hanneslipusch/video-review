@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { assets, template } from './assets.generated';
 import { speakAll } from './voiceover';
-import { isImage, parseReview, pace, vtt, chaptersVtt } from './contract';
+import { isImage, parseLanguage, parseReview, pace, vtt, chaptersVtt } from './contract';
 import { notePage, renderPage } from './page';
 import { probe, requireFFmpeg, run } from './ffmpeg';
 import { FPS } from './playback';
@@ -32,7 +32,7 @@ export async function build(video: string | undefined, input: string, destinatio
   const source = video && await realpath(video);
   const target = resolve(destination);
   const duration = source ? await probe(source) : undefined;
-  const review = parseReview(JSON.parse(await readFile(input, 'utf8')), duration);
+  const json = JSON.parse(await readFile(input, 'utf8')), review = parseReview(json, duration);
   // Each source is one ffmpeg input, split once per step that shows it.
   const media: Media = new Map();
   for (const [index, step] of review.steps.entries()) {
@@ -80,7 +80,7 @@ export async function build(video: string | undefined, input: string, destinatio
     // A caption mostly in capitals still fits at this width per letter.
     const captionRows = Math.max(...review.steps.map(step => Math.ceil(Bun.stringWidth(step.text) * CAPTION_SIZE * 0.6 / (width - 2 * CAPTION_MARGIN))));
     const height = HEIGHT + captionRows * CAPTION_SIZE + 2 * CAPTION_MARGIN;
-    const speech = captionsOnly ? [] : await speakAll(review.steps.map(step => step.text), review.language);
+    const speech = captionsOnly ? [] : await speakAll(review.steps.map(step => step.text), parseLanguage(json));
     const timeline = pace(review.steps, review.steps.map((_, index) => speech[index]?.seconds ?? 0));
     const total = timeline.at(-1)!.until;
     // libass rounds times to 1/100 s; rounded up, a step would open on the previous caption.

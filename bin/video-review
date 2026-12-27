@@ -43,7 +43,7 @@ var isImage = (path) => /\.(png|jpe?g)$/i.test(path);
 function parseReview(value, duration) {
   onlyFields(value, ["title", "language", "links", "steps"]);
   if (!value || typeof value !== "object" || !("title" in value) || !("steps" in value))
-    throw new Error("Expected {title, language?, links?, steps: [{start, end, chapter, text, source?, notes?, links?}]}. See video-review --help.");
+    throw new Error("Expected {title, language, links?, steps: [{start, end, chapter, text, source?, notes?, links?}]}. See video-review --help.");
   if (typeof value.title !== "string" || !value.title.trim() || value.title.length > 160)
     throw new Error("title must contain 1\u2013160 characters.");
   if (!Array.isArray(value.steps) || !value.steps.length)
@@ -73,14 +73,12 @@ function parseReview(value, duration) {
       previousEnd = end;
     return { start, end, chapter: chapter.trim(), text: text.trim(), ...source === undefined ? {} : { source }, ...notes === undefined ? {} : { notes }, ...links };
   });
-  return { title: value.title.trim(), language: parseLanguage(value), ...parseLinks(value), steps };
+  return { title: value.title.trim(), ...parseLinks(value), steps };
 }
-function parseLanguage(value) {
-  if (!("language" in value))
-    return "na";
-  if (typeof value.language !== "string" || !LANGUAGES.includes(value.language))
-    throw new Error(`language must be one of ${LANGUAGES.join(", ")}.`);
-  return value.language;
+function parseLanguage({ language }) {
+  if (typeof language !== "string" || !LANGUAGES.includes(language))
+    throw new Error(`language must name the one the lines are in: ${LANGUAGES.join(", ")}.`);
+  return language;
 }
 function onlyFields(owner, fields, where = "") {
   if (!owner || typeof owner !== "object")
@@ -468,7 +466,7 @@ async function build(video, input, destination, captionsOnly) {
   const source = video && await realpath2(video);
   const target = resolve3(destination);
   const duration = source ? await probe(source) : undefined;
-  const review = parseReview(JSON.parse(await readFile(input, "utf8")), duration);
+  const json = JSON.parse(await readFile(input, "utf8")), review = parseReview(json, duration);
   const media = new Map;
   for (const [index, step] of review.steps.entries()) {
     const path = step.source === undefined ? source : await realpath2(resolve3(dirname(resolve3(input)), step.source));
@@ -523,7 +521,7 @@ async function build(video, input, destination, captionsOnly) {
     const width = panels.some(Boolean) ? WIDTH + NOTE_WIDTH : WIDTH;
     const captionRows = Math.max(...review.steps.map((step) => Math.ceil(Bun.stringWidth(step.text) * CAPTION_SIZE * 0.6 / (width - 2 * CAPTION_MARGIN))));
     const height = HEIGHT + captionRows * CAPTION_SIZE + 2 * CAPTION_MARGIN;
-    const speech = captionsOnly ? [] : await speakAll(review.steps.map((step) => step.text), review.language);
+    const speech = captionsOnly ? [] : await speakAll(review.steps.map((step) => step.text), parseLanguage(json));
     const timeline = pace(review.steps, review.steps.map((_, index) => speech[index]?.seconds ?? 0));
     const total = timeline.at(-1).until;
     const cueTime = (seconds) => Math.floor(seconds * 100) / 100;

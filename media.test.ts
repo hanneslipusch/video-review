@@ -76,7 +76,7 @@ test('a review made only of images builds without a video, and speaks', async ()
     const card = join(dir, 'card.png'), input = join(dir, 'steps.json'), out = join(dir, 'review');
     run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=green:s=128x80', '-frames:v', '1', '-update', '1', card]);
     const step = { source: 'card.png', chapter: 'Card', text: 'Shown.' };
-    await writeFile(input, JSON.stringify({ title: 'Cards', steps: [step, step] }));
+    await writeFile(input, JSON.stringify({ title: 'Cards', language: 'en', steps: [step, step] }));
     run(['bun', 'bin/video-review', 'build', input, '--out', out]);
     expect(run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', join(out, 'video.mp4')])).toBe('video\naudio\n');
     expect(JSON.parse(await readFile(join(out, 'timeline.json'), 'utf8')).steps.length).toBe(2);
