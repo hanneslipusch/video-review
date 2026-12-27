@@ -1,6 +1,6 @@
 import { FPS } from './playback';
 
-// A frame's middle, since on its edge the browser also shows the previous step's caption.
+// A frame's middle, since on its edge the browser can show the frame before.
 const middle = (frame: number) => (frame + 0.5) / FPS;
 export const seek = (video: HTMLVideoElement, seconds: number) => { video.currentTime = middle(Math.floor(seconds * FPS + 1e-6)); };
 

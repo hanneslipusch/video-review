@@ -13,16 +13,14 @@ header{display:flex;align-items:center;gap:8px;margin:16px 0 0}h1{flex:1;min-wid
 .links{display:flex;flex-wrap:wrap;gap:8px}.links a{display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:16px;background:#e9ede9;color:#20302a;font-size:14px;font-weight:500;text-decoration:none;overflow-wrap:anywhere}.links a:hover{background:#dde4de}.links svg{flex:none;width:1.15em;height:1.15em}main>.links{margin-top:12px}
 .media-skin{--media-border-radius:12px;--media-controls-gradient:linear-gradient(to top,rgb(0 0 0/.62),rgb(0 0 0/.3) 60px,transparent 128px);background:#e9ece8}
 .media-skin .media-slider-preview{--media-slider-preview-max-width:min(288px,100cqi)}
-/* Captions, chapter button and chapter panel follow YouTube's watch page; captions are smaller than its 4.4% of the height, to cover less. */
-.media-skin video::cue{font-size:max(12px,1.7cqw);line-height:normal;color:#fff;background:rgb(8 8 8/.75)}
 .media-skin .media-time-slider-preview-content{padding:2px 8px;border-radius:6px;background:rgb(16 24 20/.82)}
-.media-skin:has(media-time-slider[data-pointing]) video::cue{visibility:hidden}
 .review-rate{width:auto;min-width:3.4em;padding-inline:.5em;font-weight:600;font-variant-numeric:tabular-nums}
 .review-rate::after{content:attr(data-rate) "×"}
 kbd{font:12px ui-monospace,monospace;padding:1px 5px;border:1px solid #d5dbd5;border-radius:4px;background:#fff}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0 0}dd{margin:0}
 .media-skin.video-skin .video-controls-content{flex-wrap:wrap}.media-skin.video-skin .video-time-slider-group{flex:0 0 100%;order:-1}.media-skin.video-skin .video-controls-end{flex:none;margin-left:auto}
-.media-skin.video-skin{--media-caption-controls-y:-72px;--media-controls-before-start:visible}
+.media-skin.video-skin{--media-controls-before-start:visible}
+/* Chapter button and chapter panel follow YouTube's watch page. */
 #chapter{display:flex;align-items:center;flex:0 1 auto;width:auto;min-width:0;max-width:25cqw;margin-left:8px;padding-inline:12px;border-radius:28px;background:rgb(0 0 0/.3);font:500 13px system-ui}#chapter span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#chapter::after{content:"›";margin-left:6px;font-size:16px}
 #chapters{margin-top:16px;border:1px solid #d5dbd5;border-radius:12px;background:#fff;overflow:hidden;display:flex;flex-direction:column}#chapters[hidden]{display:none}
 #chapters header{margin:0;padding:10px 10px 10px 16px;border-bottom:1px solid #e9ece8}h2{flex:1;font-size:16px;font-weight:600;margin:0}#chapters header button{width:32px;height:32px;border:0;border-radius:50%;background:none;font-size:20px;cursor:pointer}
@@ -40,7 +38,6 @@ dialog h2{font-size:17px;font-weight:600;margin:0}dialog form{text-align:right;m
 <video-player poster="poster.jpg">
 <media-container class="media-skin media-container video-skin" data-theme="neutral" data-preset="video" style="aspect-ratio:{{ASPECT}}">
 <video src="video.mp4" playsinline preload="auto">
-<track kind="captions" src="captions.vtt" srclang="en" label="Observations" default>
 <track kind="chapters" src="chapters.vtt" srclang="en" default>
 <track kind="metadata" label="thumbnails" src="thumbnails.vtt" default>
 </video>
@@ -69,8 +66,6 @@ dialog h2{font-size:17px;font-weight:600;margin:0}dialog form{text-align:right;m
 <media-controls-group class="video-controls-end">
 <media-playback-rate-button class="media-button review-rate" id="rate"></media-playback-rate-button>
 <media-tooltip trigger="rate" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip"><media-tooltip-label></media-tooltip-label><media-tooltip-shortcut class="media-tooltip-shortcut"></media-tooltip-shortcut></media-tooltip>
-<media-captions-button class="media-button media-captions-button video-controls-captions-button" id="captions"><media-icon family="neutral" name="captions-off" class="media-button-icon media-captions-button-off-icon"></media-icon><media-icon family="neutral" name="captions-on" class="media-button-icon media-captions-button-on-icon"></media-icon></media-captions-button>
-<media-tooltip trigger="captions" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip"><media-tooltip-label></media-tooltip-label><media-tooltip-shortcut class="media-tooltip-shortcut"></media-tooltip-shortcut></media-tooltip>
 </media-controls-group>
 <media-controls-group class="video-controls-trailing">
 <media-fullscreen-button class="media-button media-fullscreen-button" id="fullscreen"><media-icon family="neutral" name="fullscreen-enter" class="media-button-icon media-fullscreen-button-enter-icon"></media-icon><media-icon family="neutral" name="fullscreen-exit" class="media-button-icon media-fullscreen-button-exit-icon"></media-icon></media-fullscreen-button>
@@ -84,14 +79,14 @@ dialog h2{font-size:17px;font-weight:600;margin:0}dialog form{text-align:right;m
 <media-hotkey target="document" keys="ArrowLeft" action="seekStep" value="-5"></media-hotkey><media-hotkey target="document" keys="ArrowRight" action="seekStep" value="5"></media-hotkey>
 <media-hotkey target="document" keys="ArrowUp" action="volumeStep"></media-hotkey><media-hotkey target="document" keys="ArrowDown" action="volumeStep"></media-hotkey>
 <media-hotkey target="document" keys="0-9" action="seekToPercent"></media-hotkey><media-hotkey target="document" keys="Home" action="seekToPercent" value="0"></media-hotkey><media-hotkey target="document" keys="End" action="seekToPercent" value="100"></media-hotkey>
-<media-hotkey target="document" keys="f" action="toggleFullscreen"></media-hotkey><media-hotkey target="document" keys="c" action="toggleSubtitles"></media-hotkey><media-hotkey target="document" keys="m" action="toggleMuted"></media-hotkey>
+<media-hotkey target="document" keys="f" action="toggleFullscreen"></media-hotkey><media-hotkey target="document" keys="m" action="toggleMuted"></media-hotkey>
 <media-gesture type="tap" action="togglePaused" pointer="mouse" region="center"></media-gesture><media-gesture type="tap" action="toggleControls" pointer="touch"></media-gesture>
 <media-gesture type="doubletap" action="toggleFullscreen" pointer="mouse"></media-gesture>
 <media-gesture type="doubletap" action="seekStep" pointer="touch" region="left"></media-gesture><media-gesture type="doubletap" action="toggleFullscreen" pointer="touch" region="center"></media-gesture><media-gesture type="doubletap" action="seekStep" pointer="touch" region="right"></media-gesture>
 <media-status-announcer class="media-status-announcer"></media-status-announcer>
 <div class="video-status-indicators">
 <media-volume-indicator class="media-indicator media-volume-indicator"><media-volume-indicator-fill class="media-indicator-content media-volume-indicator-fill"><media-icon family="neutral" name="volume-high" class="media-volume-indicator-high-icon"></media-icon><media-icon family="neutral" name="volume-low" class="media-volume-indicator-low-icon"></media-icon><media-icon family="neutral" name="volume-off" class="media-volume-indicator-off-icon"></media-icon><media-volume-indicator-value class="media-volume-indicator-value"></media-volume-indicator-value></media-volume-indicator-fill></media-volume-indicator>
-<media-status-indicator actions="toggleSubtitles,toggleFullscreen" class="media-indicator media-status-indicator"><div class="media-indicator-content media-status-indicator-content"><media-icon family="neutral" name="captions-on" class="media-status-indicator-captions-on-icon"></media-icon><media-icon family="neutral" name="captions-off" class="media-status-indicator-captions-off-icon"></media-icon><media-icon family="neutral" name="fullscreen-enter" class="media-status-indicator-fullscreen-enter-icon"></media-icon><media-icon family="neutral" name="fullscreen-exit" class="media-status-indicator-fullscreen-exit-icon"></media-icon><media-status-indicator-value class="media-status-indicator-value"></media-status-indicator-value></div></media-status-indicator>
+<media-status-indicator actions="toggleFullscreen" class="media-indicator media-status-indicator"><div class="media-indicator-content media-status-indicator-content"><media-icon family="neutral" name="fullscreen-enter" class="media-status-indicator-fullscreen-enter-icon"></media-icon><media-icon family="neutral" name="fullscreen-exit" class="media-status-indicator-fullscreen-exit-icon"></media-icon><media-status-indicator-value class="media-status-indicator-value"></media-status-indicator-value></div></media-status-indicator>
 <media-seek-indicator class="media-seek-indicator"><media-icon family="neutral" name="chevron" class="media-seek-indicator-icon"></media-icon><media-seek-indicator-value class="media-seek-indicator-value"></media-seek-indicator-value></media-seek-indicator>
 <media-status-indicator actions="togglePaused" class="media-playback-status-indicator"><media-icon family="neutral" name="play" class="media-playback-status-indicator-play-icon"></media-icon><media-icon family="neutral" name="pause" class="media-playback-status-indicator-pause-icon"></media-icon></media-status-indicator>
 </div>
@@ -113,7 +108,7 @@ dialog h2{font-size:17px;font-weight:600;margin:0}dialog form{text-align:right;m
 <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Volume up or down</dd>
 <dt><kbd>0</kbd>–<kbd>9</kbd></dt><dd>Jump to 0–90%</dd>
 <dt><kbd>Home</kbd> <kbd>End</kbd></dt><dd>Jump to the start or the end</dd>
-<dt><kbd>C</kbd> <kbd>F</kbd> <kbd>M</kbd></dt><dd>Captions, fullscreen, mute</dd>
+<dt><kbd>F</kbd> <kbd>M</kbd></dt><dd>Fullscreen, mute</dd>
 <dt><kbd>?</kbd> <kbd>Esc</kbd></dt><dd>Show or hide these shortcuts</dd>
 </dl><form method="dialog"><button>Close</button></form></dialog>
 </main></body></html>

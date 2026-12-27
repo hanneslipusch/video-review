@@ -2,13 +2,13 @@
 
 Turn an agent's screen recording into a narrated review video that someone can check in under a minute.
 
-![A review page plays a todo app moving an invoice to Friday, with captions on the video. Clicking the step name opens every step beside it, some with links to their code and design. The pull request, issue, design and live preview are linked under the title.](docs/demo.gif)
+![A review page plays a todo list being filtered, with the caption above the footage. Clicking the step name opens every step beside it, one with a link to its code. The pull request, issue, design and live preview are linked under the title.](docs/demo.gif)
 
-This review shows a task moved by asking for it, then undone. One command built it from a recording and a `steps.json`.
+One command built this review from a recording and a `steps.json`.
 
 ## Install
 
-You need [Bun](https://bun.sh) and [FFmpeg](https://ffmpeg.org/download.html) with `ffprobe`, `libx264` and `libass` on `PATH`.
+You need [Bun](https://bun.sh) and [FFmpeg](https://ffmpeg.org/download.html) with `ffprobe`, `libx264` and `libass` on `PATH`. On macOS, that is Homebrew's [`ffmpeg-full`](https://formulae.brew.sh/formula/ffmpeg-full).
 
 In Claude Code, the plugin adds the skill and the `video-review` command:
 
@@ -38,6 +38,7 @@ In `steps.json`, each step plays its interval of the recording, in seconds, with
 ```json
 {
   "title": "Search Wikipedia for FFmpeg",
+  "language": "en",
   "steps": [
     { "start": 0, "end": 5, "chapter": "Search suggested", "text": "Typing FFmpeg suggests the article." },
     { "start": 5, "end": 8, "chapter": "Article opened", "text": "Enter opens it." },
@@ -62,21 +63,15 @@ Serve the `review` folder from any static server, because browsers block its pla
 
 ## What the reviewer gets
 
-`index.html` plays the review at 1.5×, each step at recorded speed in a 16:9 frame, with its caption on the video at least as long as a reader needs. The player works like YouTube: the control bar names the current step, and clicking it lists them all beside the video, with each step's links. The review's own links sit under its title. A link ending in `#t=42` opens the review at second 42, and the page copies one for the moment you're at, so a comment can point at it. Hovering the progress bar previews a step, and [YouTube's keyboard shortcuts](https://support.google.com/youtube/answer/7631406) work, including <kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> between steps; <kbd>?</kbd> lists them. The [Video.js 10](https://videojs.org/) player is bundled, with no CDN.
+`index.html` plays the review at 1.5×, each step at recorded speed, with its caption above the footage at least as long as a reader needs. The player works like YouTube: the control bar names the current step, and clicking it lists them all beside the video, with each step's links. The review's own links sit under its title. A link ending in `#t=42` opens the review at second 42, and the page copies one for the moment you're at, so a comment can point at it. Hovering the progress bar previews a step, and [YouTube's keyboard shortcuts](https://support.google.com/youtube/answer/7631406) work, including <kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> between steps; <kbd>?</kbd> lists them. The [Video.js 10](https://videojs.org/) player is bundled, with no CDN.
 
 The folder also holds `video.mp4` for chat, `frames/` with each step's opening, middle and last frame, and `preview.gif` at 2.5× for pages that can't play video, such as a pull request. There, link the page first: GitHub shows a GIF over 5 MiB as a broken image.
 
 ## Voiceover
 
-The build speaks every line with the first provider whose variables are set:
+The build speaks each line on your machine with [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) running in [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). It needs no key, no GPU and no account, and sends your text nowhere. It reads 31 languages; `language` in `steps.json` names yours.
 
-| Provider | Variables | Voice |
-|---|---|---|
-| [ElevenLabs](https://elevenlabs.io/docs/api-reference/text-to-speech/convert) | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | your voice, with `eleven_v4` |
-| [Gemini](https://aistudio.google.com/apikey) | `GEMINI_API_KEY` | Kore |
-| [Azure AI Speech](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-text-to-speech) | `AZURE_API_KEY`, `AZURE_RESOURCE_NAME` of an Azure AI Services resource | `en-US-AvaMultilingualNeural` |
-
-If that provider fails, as on Gemini's daily quota, the next one speaks every line, so a review keeps one voice. Only the caption text is sent. Speech is cached per line in `~/.cache/video-review/speech`, or under `$XDG_CACHE_HOME`, and a rebuild stays with the provider that already spoke most lines. With no key set, or with `--captions-only`, the review has captions only.
+The first run downloads 180 MB to `~/.cache/video-review`, or under `$XDG_CACHE_HOME`. The voice's weights come under [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), which lets you use what it speaks commercially and rules out uses such as impersonation. `--captions-only` builds without speech.
 
 ## Develop
 

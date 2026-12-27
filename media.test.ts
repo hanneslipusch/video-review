@@ -5,9 +5,8 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseReview } from './contract';
 
-const { GEMINI_API_KEY: _g, AZURE_API_KEY: _a, ELEVENLABS_API_KEY: _e, ...withoutKey } = process.env;
-const run = (command: string[], env = withoutKey) => {
-  const result = spawnSync(command[0]!, command.slice(1), { encoding: 'utf8', env });
+const run = (command: string[]) => {
+  const result = spawnSync(command[0]!, command.slice(1), { encoding: 'utf8' });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(result.stderr);
   return result.stdout;
@@ -30,7 +29,7 @@ test('color metadata changes preserve every interval', async () => {
     ] }));
     await writeFile(join(dir, 'notes.md'), '| Queries |\n| --- |\n| 3 → 23 |\n');
     const out = join(dir, 'review');
-    const build = (destination: string) => run(['bun', 'bin/video-review', 'build', join(dir, 'source.mp4'), join(dir, 'steps.json'), '--out', destination]);
+    const build = (destination: string) => run(['bun', 'bin/video-review', 'build', join(dir, 'source.mp4'), join(dir, 'steps.json'), '--out', destination, '--captions-only']);
     build(out);
     const metadata = JSON.parse(run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', join(out, 'video.mp4')]));
     expect(Number(metadata.format.duration)).toBeCloseTo(8.4, 1);
@@ -44,13 +43,17 @@ test('color metadata changes preserve every interval', async () => {
       const rgb = await readFile(pixel);
       expect(rgb[channel]!).toBeGreaterThan(Math.max(...rgb.filter((_, index) => index !== channel)));
     }
+    // The delivered video shows its caption above the footage, whose own colors are all darker.
+    const band = join(dir, 'band.gray');
+    run(['ffmpeg', '-v', 'error', '-ss', '1', '-i', join(out, 'video.mp4'), '-vf', 'crop=1920:76:0:0,format=gray', '-frames:v', '1', '-f', 'rawvideo', band]);
+    expect(Math.max(...await readFile(band))).toBeGreaterThan(200);
     const timeline = JSON.parse(await readFile(join(out, 'timeline.json'), 'utf8'));
-    expect([timeline.voiceover, timeline.steps[1].notes]).toEqual([null, '| Queries |\n| --- |\n| 3 → 23 |']);
+    expect(timeline.steps[1].notes).toBe('| Queries |\n| --- |\n| 3 → 23 |');
     // The note widens the frame by its panel; only the green step's panel holds dark text.
     expect(JSON.parse(run(['ffprobe', '-v', 'error', '-show_entries', 'stream=width', '-of', 'csv=p=0', join(out, 'video.mp4')]))).toBe(2560);
     for (const [i, text] of [[0, false], [1, true], [2, false]] as const) {
       const panel = join(dir, `panel-${i}.gray`);
-      run(['ffmpeg', '-v', 'error', '-i', join(out, 'frames', `${i + 1}.jpg`), '-vf', 'crop=320:200:960:0,format=gray', '-frames:v', '1', '-f', 'rawvideo', panel]);
+      run(['ffmpeg', '-v', 'error', '-i', join(out, 'frames', `${i + 1}.jpg`), '-vf', 'crop=280:200:910:40,format=gray', '-frames:v', '1', '-f', 'rawvideo', panel]);
       expect(Math.min(...await readFile(panel)) < 60).toBe(text);
     }
     build(out);
@@ -65,23 +68,24 @@ test('color metadata changes preserve every interval', async () => {
     run(['bun', 'bin/video-review', 'frames', join(dir, 'short.mp4'), '--out', join(dir, 'frames')]);
     expect((await readdir(join(dir, 'frames'))).sort()).toEqual(['0000.0.jpg', '0000.5.jpg', 'sheet-1.jpg']);
   } finally { await rm(dir, { recursive: true, force: true }); }
-}, 30_000);
+}, 120_000);
 
-test('a review made only of images builds without a video', async () => {
-  const dir = await mkdtemp(join(process.cwd(), 'images-test-'));
+test('a review made only of images builds without a video, and speaks', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'images-test-'));
   try {
     const card = join(dir, 'card.png'), input = join(dir, 'steps.json'), out = join(dir, 'review');
     run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=green:s=128x80', '-frames:v', '1', '-update', '1', card]);
     const step = { source: 'card.png', chapter: 'Card', text: 'Shown.' };
     await writeFile(input, JSON.stringify({ title: 'Cards', steps: [step, step] }));
-    run(['bun', 'bin/video-review', 'build', input, '--out', out, '--captions-only'], withoutKey);
+    run(['bun', 'bin/video-review', 'build', input, '--out', out]);
+    expect(run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', join(out, 'video.mp4')])).toBe('video\naudio\n');
     expect(JSON.parse(await readFile(join(out, 'timeline.json'), 'utf8')).steps.length).toBe(2);
     expect(() => parseReview({ title: 'Cards', steps: [step, { start: 0, end: 1, chapter: 'Clip', text: 'Shown.' }] })).toThrow('Step 2 needs a source, or name a <video>.');
   } finally { await rm(dir, { recursive: true, force: true }); }
-}, 30_000);
+}, 120_000);
 
 test('mixed sources retain image and video outcomes at the main canvas size', async () => {
-  const dir = await mkdtemp(join(process.cwd(), 'mixed-test-'));
+  const dir = await mkdtemp(join(tmpdir(), 'mixed-test-'));
   try {
     // main.mp4 stores 32x48 pixels twice as wide as tall, so players show it at 4:3.
     for (const [name, color, size, sar] of [['main.mp4', 'blue', '32x48', '2'], ['other.mp4', 'red', '48x64', '1'], ['card.png', 'green', '128x80', '1']])
@@ -90,16 +94,15 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
     const card = { source: 'card.png', chapter: 'Card', text: 'Shown.' };
     const steps = [card, step, { ...step, source: 'other.mp4', start: 2, end: 4 }, { ...step, source: 'other.mp4' }, card];
     const input = join(dir, 'steps.json'), out = join(dir, 'review');
-    // A key that cannot speak proves --captions-only never calls Gemini.
-    const build = () => run(['bun', 'bin/video-review', 'build', join(dir, 'main.mp4'), input, '--out', out, '--captions-only'], { ...withoutKey, GEMINI_API_KEY: 'invalid' });
+    const build = () => run(['bun', 'bin/video-review', 'build', join(dir, 'main.mp4'), input, '--out', out, '--captions-only']);
     await writeFile(input, JSON.stringify({ title: 'Mixed', steps }));
     build();
     const timeline = JSON.parse(await readFile(join(out, 'timeline.json'), 'utf8'));
     expect(timeline.sources.length).toBe(3);
     expect(timeline.steps.map((s: { source?: string }) => s.source)).toEqual(['card.png', undefined, 'other.mp4', 'other.mp4', 'card.png']);
     const video = JSON.parse(run(['ffprobe', '-v', 'error', '-show_entries', 'stream=width,height,sample_aspect_ratio', '-of', 'json', join(out, 'video.mp4')]));
-    expect(video.streams[0]).toEqual({ width: 1920, height: 1080, sample_aspect_ratio: '1:1' });
-    // Strip tiles are 960x540; x=150 is inside main.mp4's 4:3 picture only when its pixels are widened.
+    expect(video.streams[0]).toEqual({ width: 1920, height: 1156, sample_aspect_ratio: '1:1' });
+    // Strip tiles are about 897x540; x=150 is inside main.mp4's 4:3 picture only when its pixels are widened.
     for (const [i, channel, x] of [[0, 1, 480], [1, 2, 480], [1, 2, 150], [2, 0, 480], [3, 0, 480], [4, 1, 480]] as const) {
       const file = join(dir, `pixel-${i}-${x}.rgb`);
       run(['ffmpeg', '-v', 'error', '-i', join(out, 'frames', `${i + 1}.jpg`), '-vf', `crop=2:2:${x}:200,format=rgb24`, '-frames:v', '1', '-threads', '1', '-f', 'rawvideo', file]);
@@ -184,7 +187,7 @@ test('mixed sources retain image and video outcomes at the main canvas size', as
 }, 120_000);
 
 test('a review longer than one frame-picking run keeps every step its own frames', async () => {
-  const dir = await mkdtemp(join(process.cwd(), 'long-test-'));
+  const dir = await mkdtemp(join(tmpdir(), 'long-test-'));
   try {
     for (const color of ['red', 'green'])
       run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', `color=${color}:s=64x48`, '-frames:v', '1', '-update', '1', join(dir, `${color}.png`)]);
