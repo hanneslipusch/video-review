@@ -55,5 +55,5 @@ fetch(video.currentSrc || video.src).then(response => {
   if (!paused) void video.play();
 }, error => console.warn('video-review: download failed; seeking needs a server with Range support', error));
 
-// Video.js hides the poster at the first play, so a jump before it would show step 1's frame under another step's caption.
+// Video.js hides the poster at the first play, so a jump before it would show step 1's frame under another step's name.
 video.addEventListener('seeked', () => { if (video.currentTime > 0) document.querySelector('media-poster')?.remove(); });

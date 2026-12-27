@@ -1,6 +1,8 @@
 import { ICONS, type Icon } from './icons';
 import { FPS, PLAYBACK_RATE } from './playback';
 
+// What the voice reads: https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.4/sherpa-onnx/csrc/offline-tts-supertonic-impl.cc#L53
+export const LANGUAGES = 'ar bg cs da de el en es et fi fr hi hr hu id it ja ko lt lv nl pl pt ro ru sk sl sv tr uk vi'.split(' ');
 export const CHAPTER_LIMIT = 20, LINK_LABEL_LIMIT = 40;
 // Netflix's adult reading speed and shortest subtitle event, in watching time at PLAYBACK_RATE:
 // https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide
@@ -14,9 +16,9 @@ type Review = { title: string; links?: Link[]; steps: Step[] };
 export type Chapter = Step & { at: number; until: number; speechSeconds: number };
 
 export function parseReview(value: unknown, duration?: number): Review {
-  onlyFields(value, ['title', 'links', 'steps']);
+  onlyFields(value, ['title', 'language', 'links', 'steps']);
   if (!value || typeof value !== 'object' || !('title' in value) || !('steps' in value))
-    throw new Error('Expected {title, links?, steps: [{start, end, chapter, text, source?, notes?, links?}]}. See video-review --help.');
+    throw new Error('Expected {title, language, links?, steps: [{start, end, chapter, text, source?, notes?, links?}]}. See video-review --help.');
   if (typeof value.title !== 'string' || !value.title.trim() || value.title.length > 160)
     throw new Error('title must contain 1–160 characters.');
   if (!Array.isArray(value.steps) || !value.steps.length)
@@ -49,6 +51,12 @@ export function parseReview(value: unknown, duration?: number): Review {
     return { start, end, chapter: chapter.trim(), text: text.trim(), ...(source === undefined ? {} : { source }), ...(notes === undefined ? {} : { notes }), ...links };
   });
   return { title: value.title.trim(), ...parseLinks(value), steps };
+}
+
+// Only the voice needs it, and guesses a line of one or two words wrong without it.
+export function parseLanguage({ language }: { language?: unknown }): string {
+  if (typeof language !== 'string' || !LANGUAGES.includes(language)) throw new Error(`language must name the one the lines are in: ${LANGUAGES.join(', ')}.`);
+  return language;
 }
 
 function onlyFields(owner: unknown, fields: string[], where = '') {
@@ -130,10 +138,9 @@ function vttTime(seconds: number): string {
   return parts.map(value => String(value).padStart(2, '0')).join(':') + '.' + String(milliseconds % 1000).padStart(3, '0');
 }
 
-// settings apply to every cue, such as "position:40% size:80%": https://www.w3.org/TR/webvtt1/#cue-settings
-export function vtt(cues: { start: number; end: number; text: string; id?: number }[], settings = ''): string {
+export function vtt(cues: { start: number; end: number; text: string; id?: number }[]): string {
   return `WEBVTT\n\n${cues.map(({ start, end, text, id }) =>
-    `${id === undefined ? '' : `${id}\n`}${vttTime(start)} --> ${vttTime(end)}${settings && ` ${settings}`}\n${text}\n`).join('\n')}`;
+    `${id === undefined ? '' : `${id}\n`}${vttTime(start)} --> ${vttTime(end)}\n${text}\n`).join('\n')}`;
 }
 
 // Round edges up, so the last chapter reaches the end of the media and the player adds no unlabelled segment.

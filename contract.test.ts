@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { parseReview, parseLines, pace, chaptersVtt, vtt } from './contract';
 import { renderPage } from './page';
 
-test('wrong intervals fail before paid speech or evidence writes', () => {
+test('wrong intervals fail before speech or evidence writes', () => {
   const good = { start: 0, end: 2, chapter: 'Saved value', text: 'Saved.' };
   for (const steps of [[{ ...good, end: 4 }], [{ ...good, start: -1 }], [good, { ...good, start: 1, end: 3 }], [{ ...good, end: NaN }]])
     expect(() => parseReview({ title: 'Review', steps }, 3)).toThrow('intervals');
@@ -60,7 +60,7 @@ test('a step shows only its own footage, and the build names every step too shor
 
 test('a misspelled field is named instead of ignored', () => {
   const step = { start: 0, end: 1, chapter: 'Saved', text: 'Saved.' }, link = { label: 'Issue 7', url: 'https://example.com/issues/7' };
-  expect(() => parseReview({ title: 'Review', link: [link], steps: [step] }, 1)).toThrow('unknown field "link". Use title, links, steps.');
+  expect(() => parseReview({ title: 'Review', link: [link], steps: [step] }, 1)).toThrow('unknown field "link". Use title, language, links, steps.');
   expect(() => parseReview({ title: 'Review', steps: [{ ...step, note: 'a.txt' }] }, 1)).toThrow('Step 1: unknown field "note".');
   expect(() => parseReview({ title: 'Review', steps: [{ ...step, links: [{ ...link, icn: 'github' }] }] }, 1)).toThrow('Step 1: link 1: unknown field "icn".');
 });

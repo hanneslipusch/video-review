@@ -7,7 +7,7 @@ export const FRAME_STEP = 0.5;
 export async function frames(video: string, destination: string) {
   requireFFmpeg();
   const output = resolve(destination);
-  const { seconds } = await probe(await realpath(video), true);
+  const seconds = await probe(await realpath(video));
   await mkdir(output, { recursive: true });
   // An earlier, longer recording's frames and sheets would read as this one's.
   for (const name of await readdir(output)) if (/^(\d+\.\d|sheet-\d+)\.jpg$/.test(name)) await rm(join(output, name));
